@@ -169,6 +169,26 @@ enum SubStatus { pending approved rejected }
 - [x] **STEP K-1** — 종료 팝업 시각적 구분 (지도 회색 핀, 리스트 하단 정렬+회색 처리) 완료
 - [ ] **STEP L** — Vercel 배포, 도메인 연결, 최종 QA
 
+### STEP M — 자동화 · 트래픽 · 수익화 (2026-12 분석 기반)
+
+> 진단 요약: 수집 자동화(L-30)는 구현돼 있으나 ① 승인 큐가 병목(`MAX_PENDING_AUTO=30` 도달 시 수집 중단),
+> ② LLM이 검색까지 담당해 품질 불안정, ③ 수익 장치가 UI에 없고(`isSponsored` 미사용), ④ 측정 수단 없음(`viewCount` 증가 로직 부재).
+> 순서 원칙: **측정 → 콘텐츠 자동화 → 수익 접점 → 트래픽(SEO) → 안정화**.
+
+- [x] **STEP M-0** — 측정 인프라: 조회/원문클릭/공유 이벤트 수집(`PopupEvent`), `viewCount` 실제 증가, Vercel Analytics + GA4(옵션), 관리자 통계 페이지(`/admin/stats`)
+      - 신규: `prisma/migrations/*_add_popup_events`, `src/app/api/popups/[id]/events/route.ts`, `src/lib/track.ts`, `src/components/analytics/*`, `src/app/admin/stats/page.tsx`
+      - 수정: `prisma/schema.prisma`, `src/app/layout.tsx`, `src/components/detail/PopupDetail.tsx`, `src/app/popup/[id]/page.tsx`, `src/components/AdminNav.tsx`, `.env.local.example`, `src/app/privacy/page.tsx`(분석 도구 고지 1문단)
+      - 개인정보: 이벤트에 IP/UA/사용자 식별자 저장하지 않음 (popupId, type, createdAt만)
+      - 배포 순서: Supabase에 migration 적용(`prisma migrate deploy`) → push. 미적용 상태여도 `viewCount`는 증가하고 이벤트 insert만 조용히 실패하도록 설계
+- [ ] **STEP M-1** — 수집 구조 개편: 후보 URL 수집은 네이버 검색 API(뉴스/블로그, 공식·무료), LLM은 본문에서 필드 추출 전용(Search grounding 의존 제거). 지역 쿼리를 서울 외(부산·대구·대전·제주 등)로 확장
+- [ ] **STEP M-2** — 자동 게시 + 사후검수: 출처검증 `verified` + 지오코딩 성공 + 날짜 파싱 성공 + 중복 아님이면 `Popup` 즉시 게시(`sourceType='auto'`), 관리자는 사후 검수. 지오코딩 실패 건은 큐에 남겨 승인을 막지 않음. `MAX_PENDING_AUTO` 정지 로직 재설계
+- [ ] **STEP M-3** — 진행 중/예정 팝업 주 1회 재검증 (종료일 변경·조기종료·연장 감지 → 관리자 알림 큐)
+- [ ] **STEP M-4** — 스폰서 슬롯: `isSponsored` 팝업 목록 상단 고정 + 지도 핀 강조 + "AD" 표기(표시광고 규정). `Brand.isPartner` 뱃지
+- [ ] **STEP M-5** — `/for-brands`: 팝업 등록·노출·운영 대행 문의 폼 (라운드미디어 리드 수집, `BrandInquiry` 모델)
+- [ ] **STEP M-6** — SEO: 서버 렌더링 랜딩(`/area/[slug]`, `/this-week`, `/closing-soon`), Event JSON-LD, sitemap 정리(종료 팝업 우선순위 하향)
+- [ ] **STEP M-7** — 안정화: 메모리 rate limit → 서버리스 안전한 방식(Vercel Firewall/BotID 또는 DB 기반), `status.ts` KST 기준 통일, `GET /api/popups` bbox 쿼리+캐시 헤더, 수집 크론 `maxDuration` 조정
+- [ ] **STEP M-8** — 브랜드 성과 리포트: 팝업별 조회/클릭/공유 집계를 브랜드에 제공 (유료 노출 전환용)
+
 각 STEP 완료 시 git commit 포함해서 다음 STEP으로. STEP 단위를 벗어나는 범위 확장(회원가입, 결제, 좋아요 등)은 이 문서에 없으므로 실행하지 않음 — 필요하면 plan.md에 먼저 추가 후 진행.
 
 ---

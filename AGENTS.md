@@ -51,6 +51,8 @@
 - [x] STEP K-1 — 종료 팝업 시각적 구분 (지도 회색 핀, 리스트 하단 정렬+회색 처리) 완료
 - [x] **STEP L-30** — 주간 팝업 후보 자동수집 (Gemini 검색, 승인 큐 전용) 구현 완료
 - [ ] STEP L — 배포 & QA
+- [x] **STEP M-0** — 측정 인프라 (PopupEvent 이벤트 수집, viewCount 증가, Vercel Analytics + GA4 옵션, `/admin/stats`). **배포 전 `prisma migrate deploy` 필요**, GA4는 `NEXT_PUBLIC_GA_ID` 설정 시에만 로드.
+- [ ] STEP M-1 ~ M-8 — 자동화·트래픽·수익화 로드맵 (plan.md "STEP M" 참고, M-1 수집 구조 개편부터)
 
 전체 API 명세, DB 스키마 상세, 폴더 구조는 `plan.md` 참고.
 
