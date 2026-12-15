@@ -42,6 +42,13 @@ export function checkAutoPublishRules(
     return { ok: false, reason: `출처 검증 단계가 ${verification.level} (verified만 자동 게시)` };
   }
 
+  if (verification.address?.matched !== true) {
+    return {
+      ok: false,
+      reason: `출처 본문에서 주소를 확인하지 못함 (${verification.address?.detail ?? '주소 검증 정보 없음'})`,
+    };
+  }
+
   if (!effectiveUrl || isGoogleHost(effectiveUrl)) {
     return { ok: false, reason: '유효한 외부 출처 URL 없음' };
   }
@@ -147,6 +154,7 @@ export async function publishAutoPopup(params: {
             model: GEMINI_MODEL,
             verification: verification.level,
             detail: verification.detail,
+            addressCheck: verification.address?.detail ?? null,
             originalSourceUrl: candidate.sourceUrl,
             collectedAt: new Date().toISOString(),
           },

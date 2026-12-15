@@ -43,10 +43,24 @@ export interface CollectRawCandidatesResult {
   llm: LlmDiagInfo;
 }
 
+// LLM이 enum 밖의 카테고리 표기('F&B', '카페' 등)를 내놓는 경우를 가장 가까운 값으로 보정
+export function normalizeCategory(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  const k = v.toUpperCase().replace(/[\s_\-&/]+/g, '');
+  const valid = ['FASHION', 'BEAUTY', 'FOOD', 'GOODS', 'EXHIBIT', 'ETC'];
+  if (valid.includes(k)) return k;
+  if (['FB', 'FNB', 'FOODBEVERAGE', 'FOODANDBEVERAGE', 'BEVERAGE', 'CAFE', 'COFFEE', 'DESSERT', 'RESTAURANT', 'BAKERY', '식음료', '음식', '카페', '디저트', '푸드'].includes(k)) return 'FOOD';
+  if (['COSMETIC', 'COSMETICS', 'MAKEUP', 'SKINCARE', '뷰티', '화장품'].includes(k)) return 'BEAUTY';
+  if (['APPAREL', 'CLOTHING', 'LIFESTYLE', '패션'].includes(k)) return 'FASHION';
+  if (['EXHIBITION', 'ART', 'EXPERIENCE', '전시', '체험'].includes(k)) return 'EXHIBIT';
+  if (['MERCH', 'MERCHANDISE', 'CHARACTER', 'IP', '굿즈', '캐릭터'].includes(k)) return 'GOODS';
+  return v;
+}
+
 const candidateSchema = z.object({
   name: z.string().min(2),
   brandName: z.string().nullable().optional().transform(v => (v && v.trim() ? v.trim() : null)),
-  category: z.enum(['FASHION', 'BEAUTY', 'FOOD', 'GOODS', 'EXHIBIT', 'ETC']),
+  category: z.preprocess(normalizeCategory, z.enum(['FASHION', 'BEAUTY', 'FOOD', 'GOODS', 'EXHIBIT', 'ETC'])),
   address: z.string().min(2),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   endDate: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.null(), z.literal('')]).optional().transform(v => (v ? v : null)),
