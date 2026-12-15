@@ -49,6 +49,7 @@
 - [x] **STEP J-4** — 상세팝업 배경 블러 제거, 지도 반응 동시 노출 완료
 - [x] STEP K — status 자동 갱신 API + Vercel Cron 설정 완료 (checked:21, updated:8 확인)
 - [x] STEP K-1 — 종료 팝업 시각적 구분 (지도 회색 핀, 리스트 하단 정렬+회색 처리) 완료
+- [x] **STEP K-2** — 커스텀 CSS(`.stub`, `.card-border`)를 `@layer components`로 이동. 레이어 밖 일반 CSS가 `@tailwind utilities`보다 뒤에 선언되어 `absolute`/`bg-*`/`border-*`/`shadow-*` 유틸리티를 덮어쓰던 문제 수정 (상세 패널·`/popup/[id]` D-day 배지가 전폭 검정 막대로 보이던 증상, NEW 빨강/종료 회색/하이라이트 빨간 테두리 미적용). **규칙: 앞으로 `globals.css`의 커스텀 클래스는 반드시 `@layer components`(또는 `utilities`) 안에 선언할 것.** 일반 지도 핀은 `bg-ink text-paper`로 명시해 와이어프레임·기존 외형 유지, 불필요해진 `!text-white`는 `text-white`로 정리.
 - [x] **STEP L-30** — 주간 팝업 후보 자동수집 (Gemini 검색, 승인 큐 전용) 구현 완료
 - [ ] STEP L — 배포 & QA
 - [x] **STEP M-0** — 측정 인프라 (PopupEvent 이벤트 수집, viewCount 증가, Vercel Analytics + GA4 옵션, `/admin/stats`). **배포 전 `prisma migrate deploy` 필요**, GA4는 `NEXT_PUBLIC_GA_ID` 설정 시에만 로드.

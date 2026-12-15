@@ -189,9 +189,9 @@ export default async function PopupPage({ params }: PageProps) {
           <div
             className={`absolute -bottom-3.5 left-6 stub px-3.5 py-1.5 text-xs font-mono font-bold border-2 border-ink shadow-[2px_2px_0_theme(colors.ink)] ${
               isEnded
-                ? "bg-neutral-400 !text-white"
+                ? "bg-neutral-400 text-white"
                 : isNew
-                  ? "bg-brandRed !text-white"
+                  ? "bg-brandRed text-white"
                   : isClosingSoon
                     ? "bg-brandYellow text-ink"
                     : "bg-paper text-ink"

@@ -17,24 +17,32 @@ body {
   min-height: 100vh;
 }
 
-.card-border {
-  border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
-}
+/*
+ * 커스텀 컴포넌트 클래스는 반드시 @layer components 안에 둔다.
+ * 레이어 밖에 선언하면 @tailwind utilities 뒤에 오는 일반 CSS로 취급되어
+ * 같은 우선순위에서 소스 순서상 Tailwind 유틸리티(absolute, bg-*, border-*, shadow-*)를 덮어쓴다.
+ * components 레이어는 utilities보다 앞에 출력되므로 기본값만 제공하고 유틸리티가 이긴다.
+ */
+@layer components {
+  .card-border {
+    border: 2px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
 
-.stub {
-  position: relative;
-  background: var(--ink);
-  color: var(--paper);
-}
-.stub::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: -6px;
-  transform: translateY(-50%);
-  width: 12px;
-  height: 12px;
-  background: var(--paper);
-  border-radius: 50%;
+  .stub {
+    position: relative;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .stub::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -6px;
+    transform: translateY(-50%);
+    width: 12px;
+    height: 12px;
+    background: var(--paper);
+    border-radius: 50%;
+  }
 }

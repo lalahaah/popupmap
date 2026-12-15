@@ -39,9 +39,9 @@ export function getPopupPinHtml(popup: Popup, isHighlighted: boolean = false): s
   const isEnded = popup.status === 'ended';
   if (isEnded) dDayText = 'END';
 
-  let bgClass = isNew && !isEnded ? 'bg-brandRed !text-white' : 'bg-paper text-ink';
+  let bgClass = isNew && !isEnded ? 'bg-brandRed text-white' : 'bg-ink text-paper';
   if (isHighlighted && !isEnded) {
-    bgClass = 'bg-brandRed !text-white';
+    bgClass = 'bg-brandRed text-white';
   }
   if (isEnded) {
     bgClass = 'bg-gray-400 text-white border-gray-500';
