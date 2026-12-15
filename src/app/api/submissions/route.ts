@@ -14,27 +14,27 @@ const submissionSchema = z.object({
   sourceUrl: z.union([z.string().url('올바른 URL 형식이 아닙니다.'), z.literal('')]).nullable().optional(),
 });
 
-// Rate limit: memory-based, reset daily.
-// TODO: Replace with Redis for distributed environments if needed.
-const rateLimitMap = new Map<string, { count: number; date: string }>();
+// 서버리스에서도 동작하는 DB 기반 제한 (STEP M-7). 예전 메모리 방식은 인스턴스마다 따로 세서 사실상 무효였다.
+// IP는 저장하지 않는다(개인정보 최소 수집, M-5와 같은 방침) → 사람별이 아니라 "전체" 기준 상한이다.
+// 사람(IP)별 제한이 필요하면 Vercel Firewall 속도 제한 규칙을 함께 쓴다.
+const MAX_PER_HOUR = 30;      // 최근 1시간 전체 제보 상한
+const MAX_PENDING = 300;      // 승인 대기 건이 이 이상 쌓이면 접수 보류(관리자 큐 폭주 방지)
 
 export async function POST(req: Request) {
   try {
-    const ip = req.headers.get('x-forwarded-for') || 'unknown';
-    const today = new Date().toISOString().split('T')[0];
-
-    const userLimit = rateLimitMap.get(ip);
-    if (userLimit && userLimit.date === today) {
-      if (userLimit.count >= 5) {
-        return NextResponse.json({ error: '하루 제보 횟수(5회)를 초과했습니다.' }, { status: 429 });
-      }
-      userLimit.count += 1;
-    } else {
-      rateLimitMap.set(ip, { count: 1, date: today });
-    }
-
     const body = await req.json();
     const data = submissionSchema.parse(body);
+
+    const [lastHour, pending] = await Promise.all([
+      prisma.submission.count({ where: { createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } } }),
+      prisma.submission.count({ where: { status: 'pending' } }),
+    ]);
+    if (lastHour >= MAX_PER_HOUR || pending >= MAX_PENDING) {
+      return NextResponse.json(
+        { error: '제보가 일시적으로 많아 접수가 지연되고 있습니다. 잠시 후 다시 시도해주세요.' },
+        { status: 429 },
+      );
+    }
 
     const submission = await prisma.submission.create({
       data: {

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { calculatePopupStatus } from '@/lib/status';
+import { revalidatePublicPopupPages } from '@/lib/revalidate-public';
 import { geocodeDetailed } from '@/lib/geocode';
 import type { RawCandidate } from './llm';
 import { isGoogleHost, type VerificationResult } from './verify';
@@ -132,7 +133,7 @@ export async function publishAutoPopup(params: {
   const startDate = new Date(candidate.startDate);
   const endDate = candidate.endDate ? new Date(candidate.endDate) : undefined;
 
-  return prisma.popup.create({
+  const created = await prisma.popup.create({
     data: {
       name: candidate.name.trim(),
       brandId,
@@ -163,4 +164,6 @@ export async function publishAutoPopup(params: {
     },
     select: { id: true, name: true },
   });
+  revalidatePublicPopupPages(created.id);
+  return created;
 }

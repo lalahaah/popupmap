@@ -222,11 +222,14 @@ enum SubStatus { pending approved rejected }
       - 스폰서: 랜딩(편집 페이지)에서는 상단 고정하지 않고 "AD 광고" 표기만 유지.
       - JSON-LD: 팝업 이름·설명은 누구나 제보 가능한 값 → `serializeJsonLd`가 `<`/U+2028/2029 이스케이프. 장소명은 별도 필드가 없어 주소 사용.
       - **후속(미구현)**: 랜딩·sitemap 캐시 헤더(M-7), 지역 소개 문구 보강(현재 한 줄 blurb — 콘텐츠가 얇으면 순위에 불리), 상세 페이지 `/popup/[id]` 내부 링크(같은 지역·관련 팝업), Search Console 색인 현황 점검 후 지역/문구 조정
-- [~] **STEP M-7** — 안정화 (캐시 최적화 부분 완료)
+- [x] **STEP M-7** — 안정화 (완료)
       - [x] **캐시**: `GET /api/popups` 성공 응답에 `Cache-Control: public, s-maxage=60, stale-while-revalidate=120`(오류 응답 제외), 메인 페이지 요청 좌표를 소수 3자리로 반올림(CDN 적중률). `/this-week`·`/closing-soon`·`/area/[slug]`(지역 8개 사전 생성)·`/popup/[id]`는 ISR `revalidate=300`, `sitemap.xml`은 `revalidate=3600`. 동적 경로가 ISR이 되려면 `generateStaticParams`가 필요해 추가(`/popup/[id]`는 빈 배열 = 첫 요청 시 생성). `/popup/[id]`는 `generateMetadata`와 본문의 중복 조회를 `cache()`로 합치고 **DB 오류를 404로 바꾸지 않음**(404가 캐시되어 정상 페이지를 덮어쓰는 것 방지). 빌드 중 DB 접속 불가 시 랜딩 조회는 빈 목록으로 대체(빌드 실패 방지, 런타임 오류는 그대로 던져 이전 캐시 유지). 조회수 이벤트는 브라우저에서 보내므로 캐시와 무관.
       - [x] `status.ts` KST 기준 통일(`calculatePopupStatus(start, end, now?)`) — 00:15 KST 크론이 전날 기준으로 계산하던 문제 해결.
       - [x] `/api/cron/update-status`: `CRON_SECRET` 미설정 시 인증 통과하던 문제 수정(비어 있으면 401).
-      - [ ] **남은 항목**: 메모리 rate limit(`submissions`·`reviews`) → 서버리스 안전한 방식(DB 기반 또는 Vercel Firewall/BotID), `GET /api/popups` bbox 쿼리(현재는 전체 조회 후 앱 레벨 필터), 수집 크론 `maxDuration` 조정, 관리자 수정 즉시 반영(`revalidatePath`/`revalidateTag`, 현재 최대 5분 지연)
+      - [x] **rate limit DB 기반 전환**: 메모리 `Map`(서버리스 인스턴스마다 따로 세서 무효)을 제거. 제보 `POST /api/submissions` = 최근 1시간 전체 30건·승인 대기 300건 상한, 리뷰 `POST /api/popups/[id]/reviews` = 팝업별 20건/시간·전체 100건/시간 상한. **IP를 저장하지 않으므로(M-5와 같은 방침) 사람별이 아니라 전체 기준 상한** — 사람(IP)별 제한이 필요하면 Vercel Firewall 속도 제한 규칙 병행. 입력 검증을 먼저 하고 그 다음 제한 확인. 스키마 변경 없음.
+      - [x] **`GET /api/popups` bbox**: 반경 검색 시 좌표·반경을 먼저 검증(반경 0 이하·200km 초과는 400)하고 DB에서 위경도 사각형(`[lat, lng]` 인덱스)으로 1차 필터 → Haversine 2차 필터. 구면 공식(`asin(sin(d)/cos(lat))`)·`getDistance`와 같은 지구 반지름 사용. 600건 무작위 데이터·224개 쿼리에서 전수 비교와 100% 일치.
+      - [x] **관리자 수정 즉시 반영**: `src/lib/revalidate-public.ts`(`revalidatePublicPopupPages`) — 관리자 팝업 수정·삭제·승인·직접 등록, 상태 갱신 크론(변경 시), 자동 게시 후 `/this-week`·`/closing-soon`·`/area/*`·`/sitemap.xml`·해당 `/popup/[id]` 캐시를 즉시 비움. `GET /api/popups`(지도 목록)는 CDN 헤더 캐시라 비울 수 없어 최대 1~3분 지연 유지.
+      - [~] 수집 크론 `maxDuration`: **변경 없음**(현재 120초). 최악 시간 추정 LLM 최대 ~50초 + 출처 검증 3묶음 + 지오코딩이라 대체로 안쪽이지만 실제 실행 시간 데이터가 없어 근거 없이 늘리지 않음. 다음 수집 `?dryRun=1` 응답의 `elapsedMs`/`timeBudgetWarning`(45초 초과 시 true)로 확인 후 필요하면 조정.
 - [x] **STEP M-8** — 브랜드 성과 리포트 (완료): 팝업별 조회/원문클릭/공유 집계를 브랜드에 읽기 전용 링크로 제공 (유료 노출 전환용)
       - 관리자 `/admin/reports`에서 팝업을 골라 링크 생성·복사·폐기·기록 삭제. 링크는 `/report/[token]` (토큰 24바이트 무작위 base64url 32자, 로그인 불필요, 아는 사람만 열람).
       - 리포트: 상세 조회·원문 클릭·공유·원문 클릭률, 일별(KST) 막대+표, AD 노출 여부, 집계 기준 문구, 인쇄/PDF 저장. 건수만 표시(개인정보·다른 팝업·관리자 정보 없음).
