@@ -1,0 +1,50 @@
+import type { Metadata } from 'next';
+import { SeoPageShell, PopupSection, EmptyNotice } from '@/components/seo/SeoPageShell';
+import { PopupLinkCard } from '@/components/seo/PopupLinkCard';
+import { fetchLivePopups, selectThisWeek } from '@/lib/seo-popups';
+
+// 항상 최신 날짜 기준으로 계산 (캐시 헤더 최적화는 STEP M-7)
+export const dynamic = 'force-dynamic';
+
+async function load() {
+  return selectThisWeek(await fetchLivePopups());
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { opening, ongoing } = await load();
+  const total = opening.length + ongoing.length;
+  const title = '이번 주 팝업스토어 | 오픈·진행 중 일정 모아보기 - 팝업맵';
+  const description =
+    total > 0
+      ? `이번 주 새로 오픈하는 팝업 ${opening.length}곳과 진행 중인 팝업 ${ongoing.length}곳의 일정·위치·마감일을 한눈에 확인하세요.`
+      : '이번 주 오픈하는 팝업스토어와 진행 중인 팝업 일정을 팝업맵에서 확인하세요.';
+  return {
+    title,
+    description,
+    alternates: { canonical: '/this-week' },
+    openGraph: { title, description, url: 'https://www.popupmap.app/this-week', type: 'website' },
+    robots: total > 0 ? undefined : { index: false, follow: true },
+  };
+}
+
+export default async function ThisWeekPage() {
+  const { opening, ongoing } = await load();
+
+  return (
+    <SeoPageShell
+      eyebrow="THIS WEEK"
+      title="이번 주 팝업스토어"
+      intro="이번 주 새로 문을 여는 팝업과 지금 진행 중인 팝업을 한곳에 모았습니다. 마감이 가까운 순서로 보여드려요."
+    >
+      {opening.length + ongoing.length === 0 && (
+        <EmptyNotice>지금 표시할 팝업이 없습니다. 지도에서 전체 팝업을 확인해보세요.</EmptyNotice>
+      )}
+      <PopupSection title="이번 주 오픈" count={opening.length}>
+        {opening.map(p => <PopupLinkCard key={p.id} popup={p} />)}
+      </PopupSection>
+      <PopupSection title="진행 중인 팝업 (마감 임박순)" count={ongoing.length}>
+        {ongoing.map(p => <PopupLinkCard key={p.id} popup={p} />)}
+      </PopupSection>
+    </SeoPageShell>
+  );
+}
