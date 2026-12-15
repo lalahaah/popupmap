@@ -192,7 +192,15 @@ enum SubStatus { pending approved rejected }
       - 삭제 메모리: 자동등록 팝업을 관리자가 삭제하면 `rejected` Submission(tombstone)을 남겨 다음 수집에서 부활하지 않도록 함(중복 판정이 제보 이력 120일을 봄).
       - 수집 크론 `maxDuration` 60→120초(지오코딩 단계 추가분).
 - [ ] **STEP M-3** — 진행 중/예정 팝업 주 1회 재검증 (종료일 변경·조기종료·연장 감지 → 관리자 알림 큐)
-- [ ] **STEP M-4** — 스폰서 슬롯: `isSponsored` 팝업 목록 상단 고정 + 지도 핀 강조 + "AD" 표기(표시광고 규정). `Brand.isPartner` 뱃지
+- [x] **STEP M-4** — 스폰서 슬롯: `isSponsored` 팝업 목록 상단 고정 + 지도 핀 강조 + "AD" 표기(표시광고 규정). `Brand.isPartner` 뱃지
+      - 목표: 광고주가 비용을 내면 눈에 띄는 노출을 주는 가장 가벼운 MVP. **DB 스키마 변경 없음**(기간 제한은 팝업 종료로 자연 만료).
+      - 공개 API: `GET /api/popups` 응답에 `isSponsored`, `brand{name,isPartner}` 추가. 타입 `src/types/popup.ts` 확장.
+      - 정렬(`src/lib/sort-popups.ts`, `MAX_SPONSORED_SLOTS=3`): `[스폰서(종료 아님, 최대 3) 상단 고정] → [나머지] → [종료(항상 맨 아래)]`. 각 그룹 안은 현재 정렬 기준(마감/신규/인기). 카테고리·검색 필터가 끝난 결과 안에서만 노출. 슬롯 밖 4번째 이후 스폰서는 일반 정렬에 섞이되 AD 표기·강조는 유지.
+      - 표시광고: 스폰서 카드 "AD 광고" 칩, 핀 "AD" 마크, 상세 패널·`/popup/[id]` 페이지에 "광고 · 광고주로부터 대가를 받고 노출되는 팝업입니다." 한 줄 + "AD 광고" 칩. 종료된 스폰서도 AD 표기는 유지하되 강조(노란 핀·zIndex)는 제거(회색 규칙 우선).
+      - 핀: 스폰서(진행/예정)는 노란 배경(`brandYellow`) + 큰 크기 + 굵은 테두리 + AD 마크, CustomOverlay zIndex 하이라이트 50 > 스폰서 10 > 일반 1. 참고: `globals.css`의 `.stub`/`.card-border`가 Tailwind 유틸리티보다 뒤에 선언돼 일반 `bg-*`/`shadow-*`가 덮이므로 핀 배경은 `!bg-brandYellow`(important) 사용.
+      - 카드: 스폰서 카드 `bg-brandYellow/10`, 파트너 브랜드는 "공식 파트너" 뱃지(스폰서 여부와 무관).
+      - 관리자: `AdminPopupForm`에 "공식 파트너 브랜드" 체크박스(브랜드 입력 시에만 활성). `Brand.isPartner`는 브랜드 단위 값. 공통 헬퍼 `src/lib/brand.ts`(`resolveBrandId`): 신규 등록(`POST /api/popups`)·제보 승인은 해제(false)를 반영하지 않고 승격(true)만, 기존 팝업 수정(`PATCH`)은 브랜드명이 그대로일 때만 해제까지 반영(다른 브랜드로 바꿀 때 그 브랜드의 기존 파트너 상태를 지우지 않음). 관리자 목록에 "스폰서 AD"/"파트너" 뱃지.
+      - **후속 과제(미구현)**: 스폰서 기간을 팝업 종료와 분리하려면 `Popup.sponsoredUntil`(DateTime?) 추가 + 만료 시 자동 해제(크론 또는 조회 시 판정). 스폰서가 3개를 넘으면 공정 로테이션(현재는 정렬 기준 상위 3개가 고정). 스폰서 노출/클릭 성과 리포트는 M-8과 연계.
 - [ ] **STEP M-5** — `/for-brands`: 팝업 등록·노출·운영 대행 문의 폼 (라운드미디어 리드 수집, `BrandInquiry` 모델)
 - [ ] **STEP M-6** — SEO: 서버 렌더링 랜딩(`/area/[slug]`, `/this-week`, `/closing-soon`), Event JSON-LD, sitemap 정리(종료 팝업 우선순위 하향)
 - [ ] **STEP M-7** — 안정화: 메모리 rate limit → 서버리스 안전한 방식(Vercel Firewall/BotID 또는 DB 기반), `status.ts` KST 기준 통일, `GET /api/popups` bbox 쿼리+캐시 헤더, 수집 크론 `maxDuration` 조정

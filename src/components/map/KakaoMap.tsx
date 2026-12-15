@@ -11,6 +11,13 @@ declare global {
   }
 }
 
+// CustomOverlay zIndex: 하이라이트 > 스폰서(진행 중/예정) > 일반 (STEP M-4)
+function overlayZIndex(popup: Popup, isHighlighted: boolean): number {
+  if (isHighlighted) return 50;
+  if (popup.isSponsored && popup.status !== 'ended') return 10;
+  return 1;
+}
+
 interface KakaoMapProps {
   popups: Popup[];
   onSelectPopup?: (popup: Popup) => void;
@@ -104,7 +111,7 @@ export function KakaoMap({ popups, onSelectPopup, highlightedPopupId, mapCenter,
         content: contentWrapper,
         yAnchor: 1,
         clickable: true,
-        zIndex: isHighlighted ? 50 : 1,
+        zIndex: overlayZIndex(popup, isHighlighted),
       });
 
       customOverlay.setMap(map);
@@ -125,7 +132,7 @@ export function KakaoMap({ popups, onSelectPopup, highlightedPopupId, mapCenter,
         });
       }
       overlay.setContent(contentWrapper);
-      overlay.setZIndex(isHighlighted ? 50 : 1);
+      overlay.setZIndex(overlayZIndex(popup, isHighlighted));
     });
 
     const highlightedItem = overlaysRef.current.find(item => item.id === highlightedPopupId);

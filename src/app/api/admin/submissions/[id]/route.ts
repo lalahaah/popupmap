@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { calculatePopupStatus } from '@/lib/status';
 import { geocode } from '@/lib/geocode';
+import { resolveBrandId } from '@/lib/brand';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,7 @@ const approveSchema = z.object({
     sourceUrl: z.string().min(1, '원문 링크는 필수입니다.'),
     images: z.array(z.string()).default([]),
     isSponsored: z.boolean().default(false),
+    isPartner: z.boolean().optional(),
   }),
 });
 
@@ -67,18 +69,10 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       return NextResponse.json({ error: '주소의 위도/경도를 찾을 수 없습니다. 정확한 주소를 입력해주세요.' }, { status: 400 });
     }
 
-    // Brand upsert
-    let brandId = null;
+    // Brand upsert — 승인 폼은 기존 파트너 상태를 모르므로 해제(false)는 반영하지 않는다.
+    let brandId: string | null = null;
     if (editedData.brand) {
-      let brand = await prisma.brand.findFirst({
-        where: { name: editedData.brand },
-      });
-      if (!brand) {
-        brand = await prisma.brand.create({
-          data: { name: editedData.brand },
-        });
-      }
-      brandId = brand.id;
+      brandId = await resolveBrandId(editedData.brand, editedData.isPartner, false);
     }
 
     // Popup 생성

@@ -180,11 +180,23 @@ export function PopupDetail({ popup, onClose, onShowOnMap }: PopupDetailProps) {
 
         {/* Content */}
         <div className="p-6 pt-12 flex-1 flex flex-col gap-6">
+          {popup.isSponsored && (
+            <div className="flex items-center gap-2 -mb-2 px-3 py-2 border-2 border-ink bg-ink text-white text-xs font-bold">
+              <span className="px-1.5 py-0.5 bg-brandYellow text-ink font-mono">AD</span>
+              <span>광고 · 광고주로부터 대가를 받고 노출되는 팝업입니다.</span>
+            </div>
+          )}
           <div>
-            <div className="flex items-center gap-2 mb-3">
+            <div className="flex flex-wrap items-center gap-2 mb-3">
               <span className="text-xs font-bold px-2 py-0.5 border-2 border-ink bg-brandYellow">
                 {categoryLabels[popup.category] || '기타'}
               </span>
+              {popup.isSponsored && (
+                <span className="text-xs font-bold px-2 py-0.5 border-2 border-ink bg-ink text-brandYellow">AD 광고</span>
+              )}
+              {popup.brand?.isPartner && (
+                <span className="text-xs font-bold px-2 py-0.5 border-2 border-ink bg-brandBlue text-white">공식 파트너</span>
+              )}
               {isClosingSoon && (
                 <span className="text-xs font-bold text-brandRed">마감임박</span>
               )}

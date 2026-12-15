@@ -82,12 +82,21 @@ export function PopupCard({ popup, onClick, isHighlighted }: { popup: Popup; onC
       : '상시운영';
 
   const isEnded = popup.status === 'ended';
+  // 스폰서 강조는 진행 중/예정 팝업에만 (종료는 회색 처리 규칙 유지). AD 표기는 스폰서면 항상 노출.
+  const isActiveSponsor = !!popup.isSponsored && !isEnded;
+  const isPartner = !!popup.brand?.isPartner;
+
+  const cardStyle = isHighlighted
+    ? 'bg-brandYellow/20 border-brandRed'
+    : isActiveSponsor
+      ? 'bg-brandYellow/10 border-ink'
+      : 'bg-card border-ink';
 
   return (
     <div 
       ref={cardRef}
       onClick={onClick}
-      className={`card-border p-3 flex gap-3 cursor-pointer transition-all border-2 shadow-[4px_4px_0_theme(colors.ink)] hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[6px_6px_0_theme(colors.ink)] ${isHighlighted ? 'bg-brandYellow/20 border-brandRed' : 'bg-card border-ink'} ${isEnded ? 'opacity-50 grayscale' : ''}`}
+      className={`card-border p-3 flex gap-3 cursor-pointer transition-all border-2 shadow-[4px_4px_0_theme(colors.ink)] hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[6px_6px_0_theme(colors.ink)] ${cardStyle} ${isEnded ? 'opacity-50 grayscale' : ''}`}
     >
       <div className="relative w-20 h-20 shrink-0 bg-neutral-200 border-2 border-ink overflow-hidden">
         {popup.images && popup.images.length > 0 ? (
@@ -100,10 +109,20 @@ export function PopupCard({ popup, onClick, isHighlighted }: { popup: Popup; onC
         </div>
       </div>
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className={`text-[10px] font-bold px-1.5 py-0.5 border border-ink ${categoryBg}`}>
             {categoryLabels[popup.category] || '기타'}
           </span>
+          {popup.isSponsored && (
+            <span className="text-[10px] font-bold px-1.5 py-0.5 border border-ink bg-ink text-brandYellow" title="광고">
+              AD 광고
+            </span>
+          )}
+          {isPartner && (
+            <span className="text-[10px] font-bold px-1.5 py-0.5 border border-ink bg-brandBlue text-white">
+              공식 파트너
+            </span>
+          )}
           {isClosingSoon && !isEnded && (
             <span className="text-[10px] font-bold text-brandRed">마감임박</span>
           )}

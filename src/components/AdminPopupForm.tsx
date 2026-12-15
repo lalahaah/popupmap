@@ -15,6 +15,7 @@ export interface PopupFormData {
   cardImage: string;
   detailImage: string;
   isSponsored: boolean;
+  isPartner: boolean;
 }
 
 interface AdminPopupFormProps {
@@ -51,6 +52,7 @@ export default function AdminPopupForm({
     cardImage: initialData?.cardImage || '',
     detailImage: initialData?.detailImage || '',
     isSponsored: initialData?.isSponsored || false,
+    isPartner: initialData?.isPartner || false,
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -182,6 +184,14 @@ export default function AdminPopupForm({
         <div className="col-span-2 flex items-center gap-2 mt-2">
           <input type="checkbox" name="isSponsored" checked={formData.isSponsored} onChange={handleChange} id="sponsor" className="w-4 h-4" />
           <label htmlFor="sponsor" className="text-sm font-bold">스폰서(광고) 여부</label>
+          <span className="text-xs text-neutral-500">체크 시 목록 상단 고정(최대 3개) + 지도 핀 강조 + AD 표기</span>
+        </div>
+        <div className="col-span-2 flex items-center gap-2">
+          <input type="checkbox" name="isPartner" checked={formData.isPartner} onChange={handleChange} id="partner" disabled={!formData.brand.trim()} className="w-4 h-4" />
+          <label htmlFor="partner" className={`text-sm font-bold ${formData.brand.trim() ? '' : 'text-neutral-400'}`}>공식 파트너 브랜드</label>
+          <span className="text-xs text-neutral-500">
+            {formData.brand.trim() ? `'${formData.brand.trim()}' 브랜드의 모든 팝업에 "공식 파트너" 뱃지가 표시됩니다` : '브랜드를 입력해야 선택할 수 있습니다'}
+          </span>
         </div>
       </div>
 
