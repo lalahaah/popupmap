@@ -4,8 +4,8 @@ import { AREAS } from '@/lib/areas';
 import { todayKst } from '@/lib/kst';
 import { fetchLivePopups, selectArea, selectClosingSoon, selectThisWeek } from '@/lib/seo-popups';
 
-// 랜딩이 매번 최신이어야 하므로 요청 시 생성 (캐시 최적화는 STEP M-7)
-export const dynamic = 'force-dynamic';
+// 1시간마다 재생성(ISR) — 크롤러가 몰려도 DB를 매번 읽지 않는다 (STEP M-7)
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://www.popupmap.app';

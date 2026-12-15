@@ -8,6 +8,8 @@ import { resolveBrandId } from "@/lib/brand";
 
 export const dynamic = 'force-dynamic';
 
+const PUBLIC_LIST_CACHE_CONTROL = 'public, max-age=0, s-maxage=60, stale-while-revalidate=120';
+
 const popupSchema = z.object({
   name: z.string(),
   brandId: z.string().optional(),
@@ -167,7 +169,9 @@ export async function GET(req: Request) {
       });
     }
 
-    return NextResponse.json({ popups });
+    // 공개 목록은 CDN에 짧게 캐시한다 (STEP M-7). 같은 주소(좌표·필터)로 몰려도 DB는 1분에 한 번만 조회.
+    // 관리자 수정 반영이 최대 약 1~3분 늦을 수 있다. 오류 응답에는 붙이지 않는다.
+    return NextResponse.json({ popups }, { headers: { "Cache-Control": PUBLIC_LIST_CACHE_CONTROL } });
   } catch (error) {
     console.error("GET /api/popups error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

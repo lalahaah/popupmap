@@ -2,10 +2,16 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SeoPageShell, PopupSection, EmptyNotice } from '@/components/seo/SeoPageShell';
 import { PopupLinkCard } from '@/components/seo/PopupLinkCard';
-import { getArea } from '@/lib/areas';
+import { AREAS, getArea } from '@/lib/areas';
 import { fetchLivePopups, selectArea } from '@/lib/seo-popups';
 
-export const dynamic = 'force-dynamic';
+// 5분마다 재생성(ISR) — 요청마다 DB를 읽지 않고 CDN이 캐시한다 (STEP M-7). "오늘" 기준(KST)은 최대 5분 늦게 반영된다.
+export const revalidate = 300;
+
+// generateStaticParams가 있어야 동적 경로도 ISR(CDN 캐시) 대상이 된다. 지역 목록은 고정이라 미리 만들어 둔다.
+export function generateStaticParams() {
+  return AREAS.map(a => ({ slug: a.slug }));
+}
 
 async function load(slug: string) {
   const area = getArea(slug);
