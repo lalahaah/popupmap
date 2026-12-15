@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { Popup } from '@/types/popup';
 import { trackPopupEvent } from '@/lib/track';
-import { CategoryPlaceholder } from '@/components/ui/CategoryPlaceholder';
 
 interface Review {
   id: string;
@@ -164,7 +163,7 @@ export function PopupDetail({ popup, onClose, onShowOnMap }: PopupDetailProps) {
           {popup.images && popup.images.length > 0 ? (
             <img src={popup.images[1] || popup.images[0]} alt={popup.name} className="w-full h-full object-cover" />
           ) : (
-            <CategoryPlaceholder category={popup.category} />
+            <div className="w-full h-full bg-gradient-to-br from-brandBlue to-brandRed"></div>
           )}
           
           <button 
