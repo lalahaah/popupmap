@@ -105,7 +105,7 @@ export function PopupCard({ popup, onClick, isHighlighted }: { popup: Popup; onC
         ) : (
           <CategoryPlaceholder category={popup.category} />
         )}
-        <div className={`absolute -top-1 -left-1 stub px-1.5 py-0.5 text-[10px] font-mono ${isEnded ? 'bg-gray-400 text-white' : isNew ? 'bg-brandRed !text-white' : ''}`}>
+        <div className={`absolute -top-1 -left-1 stub px-1.5 py-0.5 text-[10px] font-mono ${isEnded ? 'bg-gray-400 text-white' : isNew ? 'bg-brandRed text-white' : ''}`}>
           {isEnded ? '종료' : dDayText}
         </div>
       </div>

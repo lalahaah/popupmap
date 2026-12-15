@@ -39,9 +39,10 @@ export function getPopupPinHtml(popup: Popup, isHighlighted: boolean = false): s
   const isEnded = popup.status === 'ended';
   if (isEnded) dDayText = 'END';
 
-  let bgClass = isNew && !isEnded ? 'bg-brandRed !text-white' : 'bg-paper text-ink';
+  // 기본은 .stub 의 검정 스텁(와이어프레임). NEW/하이라이트는 빨강.
+  let bgClass = isNew && !isEnded ? 'bg-brandRed text-white' : '';
   if (isHighlighted && !isEnded) {
-    bgClass = 'bg-brandRed !text-white';
+    bgClass = 'bg-brandRed text-white';
   }
   if (isEnded) {
     bgClass = 'bg-gray-400 text-white border-gray-500';
@@ -50,8 +51,7 @@ export function getPopupPinHtml(popup: Popup, isHighlighted: boolean = false): s
   // 스폰서 핀: 진행 중/예정일 때만 크기·테두리 강조 (종료는 회색 규칙 우선). AD 마크는 스폰서면 항상 표기.
   const isActiveSponsor = !!popup.isSponsored && !isEnded;
   if (isActiveSponsor) {
-    // .stub(globals.css)가 유틸리티보다 뒤에 선언돼 일반 bg-* 가 덮이므로 important(!)로 지정
-    bgClass = '!bg-brandYellow !text-ink';
+    bgClass = 'bg-brandYellow text-ink';
   }
   const sizeClass = isActiveSponsor ? 'px-2.5 py-1.5 text-xs border-[3px]' : 'px-2 py-1 text-[10px] border-2';
   const adMark = popup.isSponsored

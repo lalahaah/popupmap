@@ -197,7 +197,7 @@ enum SubStatus { pending approved rejected }
       - 공개 API: `GET /api/popups` 응답에 `isSponsored`, `brand{name,isPartner}` 추가. 타입 `src/types/popup.ts` 확장.
       - 정렬(`src/lib/sort-popups.ts`, `MAX_SPONSORED_SLOTS=3`): `[스폰서(종료 아님, 최대 3) 상단 고정] → [나머지] → [종료(항상 맨 아래)]`. 각 그룹 안은 현재 정렬 기준(마감/신규/인기). 카테고리·검색 필터가 끝난 결과 안에서만 노출. 슬롯 밖 4번째 이후 스폰서는 일반 정렬에 섞이되 AD 표기·강조는 유지.
       - 표시광고: 스폰서 카드 "AD 광고" 칩, 핀 "AD" 마크, 상세 패널·`/popup/[id]` 페이지에 "광고 · 광고주로부터 대가를 받고 노출되는 팝업입니다." 한 줄 + "AD 광고" 칩. 종료된 스폰서도 AD 표기는 유지하되 강조(노란 핀·zIndex)는 제거(회색 규칙 우선).
-      - 핀: 스폰서(진행/예정)는 노란 배경(`brandYellow`) + 큰 크기 + 굵은 테두리 + AD 마크, CustomOverlay zIndex 하이라이트 50 > 스폰서 10 > 일반 1. 참고: `globals.css`의 `.stub`/`.card-border`가 Tailwind 유틸리티보다 뒤에 선언돼 일반 `bg-*`/`shadow-*`가 덮이므로 핀 배경은 `!bg-brandYellow`(important) 사용.
+      - 핀: 스폰서(진행/예정)는 노란 배경(`brandYellow`) + 큰 크기 + 굵은 테두리 + AD 마크, CustomOverlay zIndex 하이라이트 50 > 스폰서 10 > 일반 1. (당시에는 `.stub`/`.card-border`가 유틸리티를 덮어 `!bg-brandYellow`를 썼으나 STEP N-1에서 근본 해결되어 `!` 없이 `bg-brandYellow`.)
       - 카드: 스폰서 카드 `bg-brandYellow/10`, 파트너 브랜드는 "공식 파트너" 뱃지(스폰서 여부와 무관).
       - 관리자: `AdminPopupForm`에 "공식 파트너 브랜드" 체크박스(브랜드 입력 시에만 활성). `Brand.isPartner`는 브랜드 단위 값. 공통 헬퍼 `src/lib/brand.ts`(`resolveBrandId`): 신규 등록(`POST /api/popups`)·제보 승인은 해제(false)를 반영하지 않고 승격(true)만, 기존 팝업 수정(`PATCH`)은 브랜드명이 그대로일 때만 해제까지 반영(다른 브랜드로 바꿀 때 그 브랜드의 기존 파트너 상태를 지우지 않음). 관리자 목록에 "스폰서 AD"/"파트너" 뱃지.
       - **후속 과제(미구현)**: 스폰서 기간을 팝업 종료와 분리하려면 `Popup.sponsoredUntil`(DateTime?) 추가 + 만료 시 자동 해제(크론 또는 조회 시 판정). 스폰서가 3개를 넘으면 공정 로테이션(현재는 정렬 기준 상위 3개가 고정). 스폰서 노출/클릭 성과 리포트는 M-8과 연계.
@@ -214,6 +214,18 @@ enum SubStatus { pending approved rejected }
 - [ ] **STEP M-6** — SEO: 서버 렌더링 랜딩(`/area/[slug]`, `/this-week`, `/closing-soon`), Event JSON-LD, sitemap 정리(종료 팝업 우선순위 하향)
 - [ ] **STEP M-7** — 안정화: 메모리 rate limit → 서버리스 안전한 방식(Vercel Firewall/BotID 또는 DB 기반), `status.ts` KST 기준 통일, `GET /api/popups` bbox 쿼리+캐시 헤더, 수집 크론 `maxDuration` 조정
 - [ ] **STEP M-8** — 브랜드 성과 리포트: 팝업별 조회/클릭/공유 집계를 브랜드에 제공 (유료 노출 전환용)
+
+### STEP N — 안정화 · 버그 수정
+
+- [x] **STEP N-1** — D-day 스텁 캐스케이드 수정 (디자인 시그니처 "티켓 스텁 배지" 복구)
+      - 증상: 상세 패널·`/popup/[id]`의 D-day 스텁이 전체 폭 검정 막대. NEW 빨강·종료 회색·하이라이트(카드 테두리·핀 배경) 색이 무시됨.
+      - 원인: `src/app/globals.css`의 `.stub`(position/background/color), `.stub::after`, `.card-border`(border/box-shadow)가 `@layer` 없이 선언 → 생성 CSS에서 Tailwind 유틸리티 **뒤**에 놓여 동일 특이도에서 항상 이김.
+      - 해결: 세 선택자를 `@layer components`로 이동. 레이어 안에서는 유틸리티가 항상 이기므로 기본값(검정 배경·종이색 노치)만 정의. **규칙: 커스텀 클래스는 `@layer components`/`utilities` 안에 둔다.**
+      - 사용처 점검(계산된 스타일 전/후 비교 + 스크린샷): PopupDetail, `/popup/[id]`, PopupCard, PopupPin, Sidebar(`D+0`), MobileSheet("오늘 N곳 NEW") — Sidebar/MobileSheet는 유틸리티 없이 기본값만 써서 전/후 동일.
+      - 의도 대비 확인: NEW=빨강(F), 하이라이트=카드 빨간 테두리·핀 빨강(J-3), 종료=회색 스텁·핀(K-1), 스폰서 핀 노랑 유지(M-4). 기본 스텁은 와이어프레임대로 검정(`PopupPin`의 `bg-paper text-ink`는 지금까지 한 번도 적용된 적 없는 값이라 제거, `/popup/[id]` 기본도 검정).
+      - 부수 수정: `/popup/[id]` 히어로 `overflow-hidden` 제거(스텁이 `-bottom-3.5`로 걸쳐 나오는데 잘림, 이전엔 막대에 가려 안 보였음). 스폰서 핀 `!bg-brandYellow`/`!text-ink` 및 불필요한 `!text-white` → 일반 유틸리티.
+      - 수정 파일: `src/app/globals.css`, `src/components/map/PopupPin.tsx`, `src/components/list/PopupCard.tsx`, `src/components/detail/PopupDetail.tsx`, `src/app/popup/[id]/page.tsx`. DB 스키마 변경 없음 → 배포 시 마이그레이션 불필요.
+      - 미검증: 실제 카카오맵 SDK/실기기 렌더링(가짜 SDK로 대체), 모바일 바텀시트에서의 시각 확인(계산된 스타일로만 확인).
 
 각 STEP 완료 시 git commit 포함해서 다음 STEP으로. STEP 단위를 벗어나는 범위 확장(회원가입, 결제, 좋아요 등)은 이 문서에 없으므로 실행하지 않음 — 필요하면 plan.md에 먼저 추가 후 진행.
 
