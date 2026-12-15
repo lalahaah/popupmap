@@ -1,3 +1,8 @@
+export interface PopupBrand {
+  name: string;
+  isPartner: boolean;
+}
+
 export interface Popup {
   id: string;
   name: string;
@@ -12,4 +17,7 @@ export interface Popup {
   description?: string | null;
   sourceUrl?: string | null;
   viewCount?: number;
+  /** 스폰서(광고) 팝업 여부 — 표시광고 규정상 UI에서 반드시 "AD"로 표기 (STEP M-4) */
+  isSponsored?: boolean;
+  brand?: PopupBrand | null;
 }

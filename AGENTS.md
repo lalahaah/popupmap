@@ -53,6 +53,8 @@
 - [ ] STEP L — 배포 & QA
 - [x] **STEP M-0** — 측정 인프라 (PopupEvent 이벤트 수집, viewCount 증가, Vercel Analytics + GA4 옵션, `/admin/stats`). **배포 전 `prisma migrate deploy` 필요**, GA4는 `NEXT_PUBLIC_GA_ID` 설정 시에만 로드.
 - [x] **STEP M-2** — 자동 게시 + 사후검수. 엄격 규칙(verified·종료일·주소 매칭 지오코딩 등) 통과 건만 `AutoPublication` 테이블과 함께 즉시 게시, 나머지는 승인 큐. `AUTO_PUBLISH=1` 환경변수가 있어야만 동작(기본 OFF, `?dryRun=1`로 미리보기). **배포 전 `20261215000000_add_auto_publication` SQL 실행 필요**(관리자 화면용; 공개 사이트는 영향 없음). 자동 게시 팝업 삭제 시 `rejected` tombstone 제보로 재등록 방지. **M-2.1**: 출처 본문에서 주소(도로명+번호 또는 장소명)가 확인돼야 자동 게시, LLM 카테고리 표기 보정(`F&B`→FOOD).
+- [x] **STEP M-4** — 스폰서 슬롯. `GET /api/popups`에 `isSponsored`/`brand{name,isPartner}` 추가, `src/lib/sort-popups.ts`(`MAX_SPONSORED_SLOTS=3`)로 스폰서(종료 아님) 최대 3개 상단 고정·종료는 항상 맨 아래, 카드 "AD 광고" 칩/"공식 파트너" 뱃지, 노란 큰 AD 핀(zIndex 하이라이트 50 > 스폰서 10 > 일반 1), 상세·`/popup/[id]`에 "광고" 고지. 관리자 폼에 "공식 파트너 브랜드" 체크박스(`src/lib/brand.ts` 공통 헬퍼), 목록에 스폰서/파트너 뱃지. **DB 스키마 변경 없음**(배포 시 마이그레이션 불필요). 스폰서 기간(`sponsoredUntil`)은 후속 과제. **주의**: `globals.css`의 `.stub`/`.card-border`가 Tailwind 유틸리티보다 뒤에 선언돼 일반 `bg-*`/`shadow-*`/`border-*`가 덮임 — 필요하면 `!` important 사용.
+- [x] **STEP M-4.1** — 관리자 이미지 업로드 자동화. 업로드 1번 → `src/lib/image-process.ts`(sharp)가 카드(400x400)·상세(최대 1200x675) WebP 생성(EXIF 보정·attention 크롭·업스케일 금지·실제 포맷 검증), `ImageUploadField`가 3개 관리자 폼 공통 사용, 큰 사진은 브라우저에서 사전 축소(Vercel 4.5MB 본문 한도 대응). 이미지 없는 팝업은 `CategoryPlaceholder`(토큰 색 SVG). 의존성 `sharp` 추가, **DB 스키마 변경 없음**. 출처 이미지(og:image) 자동 게시 금지 — 후보 보기 기능은 제안만(plan.md 참고).
 - [ ] STEP M-1 — ⚠️ 네이버 검색 API 기반안은 약관상 폐기. 대체 소스(TourAPI/공식 일정/브랜드 직접 등록) 재설계 필요 (plan.md 참고)
 - [ ] STEP M-3 ~ M-8 — 자동화·트래픽·수익화 로드맵 (plan.md "STEP M" 참고)
 

@@ -47,14 +47,25 @@ export function getPopupPinHtml(popup: Popup, isHighlighted: boolean = false): s
     bgClass = 'bg-gray-400 text-white border-gray-500';
   }
 
+  // 스폰서 핀: 진행 중/예정일 때만 크기·테두리 강조 (종료는 회색 규칙 우선). AD 마크는 스폰서면 항상 표기.
+  const isActiveSponsor = !!popup.isSponsored && !isEnded;
+  if (isActiveSponsor) {
+    // .stub(globals.css)가 유틸리티보다 뒤에 선언돼 일반 bg-* 가 덮이므로 important(!)로 지정
+    bgClass = '!bg-brandYellow !text-ink';
+  }
+  const sizeClass = isActiveSponsor ? 'px-2.5 py-1.5 text-xs border-[3px]' : 'px-2 py-1 text-[10px] border-2';
+  const adMark = popup.isSponsored
+    ? `<span class="mr-1.5 px-1 py-px bg-ink text-brandYellow text-[9px] leading-none align-middle ${isEnded ? '!bg-gray-500 !text-white' : ''}">AD</span>`
+    : '';
+
   const highlightClass = isHighlighted
     ? `scale-125 z-[100] shadow-[4px_4px_0_theme(colors.ink)] animate-[bounce_1s_infinite] ${isEnded ? 'border-gray-600' : 'border-brandRed'}`
     : `shadow-[2px_2px_0_theme(colors.ink)] z-10 ${isEnded ? 'border-gray-500 opacity-75' : 'border-ink'}`;
 
   return `
     <div class="relative cursor-pointer transition-all duration-300 ${isHighlighted ? '-translate-y-2 z-[100]' : 'hover:-translate-y-1'}" title="${popup.name}">
-      <div class="stub px-2 py-1 text-[10px] font-mono font-bold border-2 ${bgClass} ${highlightClass}">
-        ${dDayText}
+      <div class="stub ${sizeClass} font-mono font-bold ${bgClass} ${highlightClass}">
+        ${adMark}${dDayText}
       </div>
     </div>
   `;

@@ -7,6 +7,7 @@ import { KakaoMap } from "@/components/map/KakaoMap";
 import { PopupDetail } from "@/components/detail/PopupDetail";
 import { SubmissionForm } from "@/components/forms/SubmissionForm";
 import { Popup } from "@/types/popup";
+import { sortPopups } from "@/lib/sort-popups";
 
 export default function Home() {
   const [popups, setPopups] = useState<Popup[]>([]);
@@ -84,29 +85,8 @@ export default function Home() {
     }
   };
 
-  const sortedPopups = [...popups].sort((a, b) => {
-    // 1순위: 상태 (ended는 무조건 맨 아래)
-    const aIsEnded = a.status === 'ended';
-    const bIsEnded = b.status === 'ended';
-    if (aIsEnded && !bIsEnded) return 1;
-    if (!aIsEnded && bIsEnded) return -1;
-
-    // 2순위: 기존 정렬 로직
-    if (sortBy === 'deadline') {
-      if (!a.endDate) return 1;
-      if (!b.endDate) return -1;
-      return new Date(a.endDate).getTime() - new Date(b.endDate).getTime();
-    }
-    if (sortBy === 'new') {
-      if (!a.startDate) return 1;
-      if (!b.startDate) return -1;
-      return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
-    }
-    if (sortBy === 'popular') {
-      return (b.viewCount || 0) - (a.viewCount || 0);
-    }
-    return 0;
-  });
+  // 종료 팝업은 맨 아래, 스폰서(진행 중/예정)는 최대 MAX_SPONSORED_SLOTS개 상단 고정, 나머지는 현재 정렬 기준
+  const sortedPopups = sortPopups(popups, sortBy);
 
   const handleSelectPopup = (popup: Popup, action: 'select' | 'showOnMap' = 'select') => {
     setHighlightedPopupId(popup.id);

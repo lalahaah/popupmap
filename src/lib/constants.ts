@@ -13,3 +13,6 @@ export const SORT_TABS = [
   { label: '신규순', value: 'new' },
   { label: '인기순', value: 'popular' },
 ];
+
+// 스폰서(광고) 팝업이 목록 상단에 고정되는 최대 개수 (STEP M-4)
+export const MAX_SPONSORED_SLOTS = 3;

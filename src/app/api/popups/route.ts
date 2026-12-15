@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { calculatePopupStatus } from "@/lib/status";
 import { geocode } from "@/lib/geocode";
+import { resolveBrandId } from "@/lib/brand";
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,7 @@ const popupSchema = z.object({
   sourceUrl: z.string().optional(),
   images: z.array(z.string()).default([]),
   isSponsored: z.boolean().default(false),
+  isPartner: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -50,24 +52,13 @@ export async function POST(req: Request) {
       lng = coords.lng;
     }
 
-    // Brand upsert (since POST /api/popups takes brandId, but AdminPopupForm provides brand string)
-    // Wait, AdminPopupForm provides `brand` as a string, but POST /api/popups expects `brandId`.
-    // Let's modify POST /api/popups to accept `brand` string and upsert it, just like PATCH does.
+    // 브랜드명으로 upsert. 신규 등록 폼은 기존 파트너 상태를 모르므로 해제(false)는 반영하지 않는다.
     let brandId = parsedData.brandId;
-    if ((parsedData as any).brand && !brandId) {
-      const brandName = (parsedData as any).brand;
-      let brand = await prisma.brand.findFirst({
-        where: { name: brandName },
-      });
-      if (!brand) {
-        brand = await prisma.brand.create({
-          data: { name: brandName },
-        });
-      }
-      brandId = brand.id;
+    if (parsedData.brand && !brandId) {
+      brandId = await resolveBrandId(parsedData.brand, parsedData.isPartner, false);
     }
 
-    const { brand: _brand, ...dataForPopup } = parsedData;
+    const { brand: _brand, isPartner: _isPartner, ...dataForPopup } = parsedData;
 
     const popup = await prisma.popup.create({
       data: {
@@ -154,6 +145,8 @@ export async function GET(req: Request) {
         description: true,
         sourceUrl: true,
         viewCount: true,
+        isSponsored: true,
+        brand: { select: { name: true, isPartner: true } },
       }
     });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import ImageUploadField from '@/components/ImageUploadField';
 
 export interface PopupFormData {
   name: string;
@@ -15,6 +16,7 @@ export interface PopupFormData {
   cardImage: string;
   detailImage: string;
   isSponsored: boolean;
+  isPartner: boolean;
 }
 
 interface AdminPopupFormProps {
@@ -35,9 +37,6 @@ export default function AdminPopupForm({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   
-  const [uploadingCard, setUploadingCard] = useState(false);
-  const [uploadingDetail, setUploadingDetail] = useState(false);
-  
   const [formData, setFormData] = useState<PopupFormData>({
     name: initialData?.name || '',
     brand: initialData?.brand || '',
@@ -51,6 +50,7 @@ export default function AdminPopupForm({
     cardImage: initialData?.cardImage || '',
     detailImage: initialData?.detailImage || '',
     isSponsored: initialData?.isSponsored || false,
+    isPartner: initialData?.isPartner || false,
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -59,35 +59,6 @@ export default function AdminPopupForm({
       setFormData({ ...formData, [name]: (e.target as HTMLInputElement).checked });
     } else {
       setFormData({ ...formData, [name]: value });
-    }
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, fieldName: 'cardImage' | 'detailImage') => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (fieldName === 'cardImage') setUploadingCard(true);
-    else setUploadingDetail(true);
-
-    const uploadForm = new FormData();
-    uploadForm.append('file', file);
-
-    try {
-      const res = await fetch('/api/admin/upload', {
-        method: 'POST',
-        body: uploadForm,
-      });
-      const data = await res.json();
-      
-      if (!res.ok) throw new Error(data.error || 'Upload failed');
-      
-      setFormData(prev => ({ ...prev, [fieldName]: data.url }));
-    } catch (err: any) {
-      alert(err.message);
-    } finally {
-      if (fieldName === 'cardImage') setUploadingCard(false);
-      else setUploadingDetail(false);
-      e.target.value = '';
     }
   };
 
@@ -160,28 +131,24 @@ export default function AdminPopupForm({
           <input name="sourceUrl" value={formData.sourceUrl} onChange={handleChange} placeholder="http://..." className="w-full p-2 border-2 border-ink text-sm" />
         </div>
         <div className="col-span-2">
-          <label className="block text-xs font-bold mb-1">카드 이미지 (정사각형 권장, 400×400px, 500KB 이하)</label>
-          <div className="flex gap-2">
-            <input name="cardImage" value={formData.cardImage} onChange={handleChange} placeholder="http://..." className="flex-1 p-2 border-2 border-ink text-sm" />
-            <label className="cursor-pointer bg-neutral-200 border-2 border-ink px-4 py-2 text-sm font-bold flex items-center hover:bg-neutral-300 transition-colors shrink-0">
-              {uploadingCard ? '업로드 중...' : '파일 업로드'}
-              <input type="file" accept="image/jpeg, image/png, image/webp" className="hidden" onChange={(e) => handleFileUpload(e, 'cardImage')} disabled={uploadingCard} />
-            </label>
-          </div>
-        </div>
-        <div className="col-span-2">
-          <label className="block text-xs font-bold mb-1">상세페이지 이미지 (가로형 권장, 800×500px, 500KB 이하)</label>
-          <div className="flex gap-2">
-            <input name="detailImage" value={formData.detailImage} onChange={handleChange} placeholder="http://..." className="flex-1 p-2 border-2 border-ink text-sm" />
-            <label className="cursor-pointer bg-neutral-200 border-2 border-ink px-4 py-2 text-sm font-bold flex items-center hover:bg-neutral-300 transition-colors shrink-0">
-              {uploadingDetail ? '업로드 중...' : '파일 업로드'}
-              <input type="file" accept="image/jpeg, image/png, image/webp" className="hidden" onChange={(e) => handleFileUpload(e, 'detailImage')} disabled={uploadingDetail} />
-            </label>
-          </div>
+          <ImageUploadField
+            category={formData.category}
+            cardImage={formData.cardImage}
+            detailImage={formData.detailImage}
+            onChange={(next) => setFormData(prev => ({ ...prev, ...next }))}
+          />
         </div>
         <div className="col-span-2 flex items-center gap-2 mt-2">
           <input type="checkbox" name="isSponsored" checked={formData.isSponsored} onChange={handleChange} id="sponsor" className="w-4 h-4" />
           <label htmlFor="sponsor" className="text-sm font-bold">스폰서(광고) 여부</label>
+          <span className="text-xs text-neutral-500">체크 시 목록 상단 고정(최대 3개) + 지도 핀 강조 + AD 표기</span>
+        </div>
+        <div className="col-span-2 flex items-center gap-2">
+          <input type="checkbox" name="isPartner" checked={formData.isPartner} onChange={handleChange} id="partner" disabled={!formData.brand.trim()} className="w-4 h-4" />
+          <label htmlFor="partner" className={`text-sm font-bold ${formData.brand.trim() ? '' : 'text-neutral-400'}`}>공식 파트너 브랜드</label>
+          <span className="text-xs text-neutral-500">
+            {formData.brand.trim() ? `'${formData.brand.trim()}' 브랜드의 모든 팝업에 "공식 파트너" 뱃지가 표시됩니다` : '브랜드를 입력해야 선택할 수 있습니다'}
+          </span>
         </div>
       </div>
 

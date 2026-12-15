@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { calculatePopupStatus } from '@/lib/status';
 import { geocode } from '@/lib/geocode';
+import { resolveBrandId } from '@/lib/brand';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,7 @@ const updateSchema = z.object({
   sourceUrl: z.string().optional(),
   images: z.array(z.string()).default([]),
   isSponsored: z.boolean().default(false),
+  isPartner: z.boolean().optional(),
 });
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
@@ -51,19 +53,15 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       lng = coords.lng;
     }
 
-    let brandId = existingPopup.brandId;
+    // 브랜드명이 그대로면 폼의 파트너 값이 현재 DB 기준이므로 해제까지 반영한다.
+    // 다른 브랜드로 바꾼 경우엔 그 브랜드의 기존 파트너 상태를 지우지 않도록 승격만 허용한다.
+    let brandId: string | null = null;
     if (parsedData.brand) {
-      let brand = await prisma.brand.findFirst({
-        where: { name: parsedData.brand },
-      });
-      if (!brand) {
-        brand = await prisma.brand.create({
-          data: { name: parsedData.brand },
-        });
-      }
-      brandId = brand.id;
-    } else {
-      brandId = null;
+      const currentBrand = existingPopup.brandId
+        ? await prisma.brand.findUnique({ where: { id: existingPopup.brandId }, select: { name: true } })
+        : null;
+      const sameBrand = currentBrand?.name === parsedData.brand;
+      brandId = await resolveBrandId(parsedData.brand, parsedData.isPartner, sameBrand);
     }
 
     const status = calculatePopupStatus(parsedData.startDate, parsedData.endDate);

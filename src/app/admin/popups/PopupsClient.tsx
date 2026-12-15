@@ -135,7 +135,10 @@ export default function PopupsClient({ initialPopups }: { initialPopups: any[] }
 
       const updated = await res.json();
       setPopups(prev => prev.map(p => (
-        p.id === id
+        p.id !== id && updated.brand && p.brand?.id === updated.brand.id
+          // 파트너 여부는 브랜드 단위 값이므로 같은 브랜드의 다른 팝업 행도 함께 갱신
+          ? { ...p, brand: updated.brand }
+          : p.id === id
           ? {
               ...updated,
               reviews: p.reviews,
@@ -225,6 +228,16 @@ export default function PopupsClient({ initialPopups }: { initialPopups: any[] }
                     }`}>
                       {popup.status === 'ongoing' ? '진행중' : popup.status === 'ended' ? '종료' : '예정'}
                     </span>
+                    {popup.isSponsored && (
+                      <span className="px-2 py-0.5 bg-ink text-brandYellow border-2 border-ink text-[10px] font-bold">
+                        스폰서 AD
+                      </span>
+                    )}
+                    {popup.brand?.isPartner && (
+                      <span className="px-2 py-0.5 bg-brandBlue text-white border-2 border-ink text-[10px] font-bold">
+                        파트너
+                      </span>
+                    )}
                     {popup.autoPublication && (
                       <span className="px-2 py-0.5 bg-brandBlue text-white border-2 border-ink text-[10px] font-bold">
                         자동등록
@@ -333,7 +346,8 @@ export default function PopupsClient({ initialPopups }: { initialPopups: any[] }
                     endDate: popup.endDate ? new Date(popup.endDate).toISOString().split('T')[0] : '',
                     cardImage: popup.images?.[0] || '',
                     detailImage: popup.images?.[1] || '',
-                    brand: popup.brand?.name || '', // TODO: DB에 brand가 include 안 되어 있으면 이슈 -> API에서 include 확인 필요
+                    brand: popup.brand?.name || '',
+                    isPartner: !!popup.brand?.isPartner,
                   }}
                   onSubmit={(data) => handleUpdate(popup.id, data)}
                   onCancel={() => setEditingId(null)}
