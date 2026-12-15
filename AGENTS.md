@@ -52,7 +52,9 @@
 - [x] **STEP L-30** — 주간 팝업 후보 자동수집 (Gemini 검색, 승인 큐 전용) 구현 완료
 - [ ] STEP L — 배포 & QA
 - [x] **STEP M-0** — 측정 인프라 (PopupEvent 이벤트 수집, viewCount 증가, Vercel Analytics + GA4 옵션, `/admin/stats`). **배포 전 `prisma migrate deploy` 필요**, GA4는 `NEXT_PUBLIC_GA_ID` 설정 시에만 로드.
-- [ ] STEP M-1 ~ M-8 — 자동화·트래픽·수익화 로드맵 (plan.md "STEP M" 참고, M-1 수집 구조 개편부터)
+- [x] **STEP M-2** — 자동 게시 + 사후검수. 엄격 규칙(verified·종료일·주소 매칭 지오코딩 등) 통과 건만 `AutoPublication` 테이블과 함께 즉시 게시, 나머지는 승인 큐. `AUTO_PUBLISH=1` 환경변수가 있어야만 동작(기본 OFF, `?dryRun=1`로 미리보기). **배포 전 `20261215000000_add_auto_publication` SQL 실행 필요**(관리자 화면용; 공개 사이트는 영향 없음). 자동 게시 팝업 삭제 시 `rejected` tombstone 제보로 재등록 방지.
+- [ ] STEP M-1 — ⚠️ 네이버 검색 API 기반안은 약관상 폐기. 대체 소스(TourAPI/공식 일정/브랜드 직접 등록) 재설계 필요 (plan.md 참고)
+- [ ] STEP M-3 ~ M-8 — 자동화·트래픽·수익화 로드맵 (plan.md "STEP M" 참고)
 
 전체 API 명세, DB 스키마 상세, 폴더 구조는 `plan.md` 참고.
 

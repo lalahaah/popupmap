@@ -180,8 +180,17 @@ enum SubStatus { pending approved rejected }
       - 수정: `prisma/schema.prisma`, `src/app/layout.tsx`, `src/components/detail/PopupDetail.tsx`, `src/app/popup/[id]/page.tsx`, `src/components/AdminNav.tsx`, `.env.local.example`, `src/app/privacy/page.tsx`(분석 도구 고지 1문단)
       - 개인정보: 이벤트에 IP/UA/사용자 식별자 저장하지 않음 (popupId, type, createdAt만)
       - 배포 순서: Supabase에 migration 적용(`prisma migrate deploy`) → push. 미적용 상태여도 `viewCount`는 증가하고 이벤트 insert만 조용히 실패하도록 설계
-- [ ] **STEP M-1** — 수집 구조 개편: 후보 URL 수집은 네이버 검색 API(뉴스/블로그, 공식·무료), LLM은 본문에서 필드 추출 전용(Search grounding 의존 제거). 지역 쿼리를 서울 외(부산·대구·대전·제주 등)로 확장
-- [ ] **STEP M-2** — 자동 게시 + 사후검수: 출처검증 `verified` + 지오코딩 성공 + 날짜 파싱 성공 + 중복 아님이면 `Popup` 즉시 게시(`sourceType='auto'`), 관리자는 사후 검수. 지오코딩 실패 건은 큐에 남겨 승인을 막지 않음. `MAX_PENDING_AUTO` 정지 로직 재설계
+- [ ] **STEP M-1** — 수집 소스 재설계 (※ 네이버 검색 API 기반안 폐기)
+      - 폐기 사유: NAVER API HUB 검색 API 특약(2026-10-07 시행)이 ① "네이버 검색결과를 제공하기 위한 목적으로만" 이용, ② 데이터(가공·파생물 포함) 복사·저장·캐싱 금지(임시 보관 24시간/최대 21일), ③ "데이터를 AI에 입력하거나 학습·개선·평가 및 노출 등에 활용" 금지, ④ "검색 API 서비스를 활용하여 수익을 얻는 행위" 금지. 후보 수집→LLM 추출→DB 저장→스폰서 수익화 구조와 정면 충돌. (출처: NAVER API HUB 서비스 이용 약관 PDF, 검색 API 특약 1.1~1.4)
+      - 대안(약관 확인 후 소규모 시험): 한국관광공사 TourAPI(공공데이터포털), 몰·백화점 공식 팝업 일정(수동 열람 기반), 브랜드 직접 등록(M-5). 기존 Gemini 수집기는 유지하되 구글 그라운딩 약관 별도 확인 필요.
+- [x] **STEP M-2** — 자동 게시 + 사후검수 (승인 큐 병목 해소)
+      - 자동 게시 조건(전부 충족 시에만): 출처검증 `verified` + 종료일 존재 + 시작≤종료·기간 120일 이하 + 모호하지 않은 주소 + 카카오 **주소검색(address) 매칭 성공**(키워드 대체검색 불가) + 한국 좌표 범위 + 중복 아님. 미충족 건은 기존처럼 승인 큐(`Submission`)로, 사유를 `autoMeta.queueReason`에 기록.
+      - `AUTO_PUBLISH=1` 환경변수가 있을 때만 실제 게시(기본 OFF). OFF에서도 `dryRun=1`이 "게시될 후보/큐로 갈 후보와 사유"를 보여줌 → 먼저 눈으로 검증한 뒤 ON.
+      - 1회 상한 `MAX_AUTO_PUBLISH=8`. 자동 게시가 켜져 있으면 승인 큐가 가득 차도(`MAX_PENDING_AUTO`) 수집은 계속하고, 큐에 못 넣는 건은 폐기(`queue_full`).
+      - 스키마: `AutoPublication`(popupId PK, meta Json, reviewedAt, createdAt) 신규 테이블 — `Popup` 테이블은 건드리지 않아 마이그레이션 전 배포해도 공개 사이트가 깨지지 않음. `sourceType`은 `manual` 유지.
+      - 사후검수: `/admin/popups`에 "자동등록 검수 대기" 탭·뱃지·"검수 완료" 버튼, 관리자 상단 네비에 대기 건수 표시. 수정 저장 시 자동 검수 완료 처리.
+      - 삭제 메모리: 자동등록 팝업을 관리자가 삭제하면 `rejected` Submission(tombstone)을 남겨 다음 수집에서 부활하지 않도록 함(중복 판정이 제보 이력 120일을 봄).
+      - 수집 크론 `maxDuration` 60→120초(지오코딩 단계 추가분).
 - [ ] **STEP M-3** — 진행 중/예정 팝업 주 1회 재검증 (종료일 변경·조기종료·연장 감지 → 관리자 알림 큐)
 - [ ] **STEP M-4** — 스폰서 슬롯: `isSponsored` 팝업 목록 상단 고정 + 지도 핀 강조 + "AD" 표기(표시광고 규정). `Brand.isPartner` 뱃지
 - [ ] **STEP M-5** — `/for-brands`: 팝업 등록·노출·운영 대행 문의 폼 (라운드미디어 리드 수집, `BrandInquiry` 모델)

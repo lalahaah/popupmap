@@ -20,6 +20,12 @@ export default function PopupsClient({ initialPopups }: { initialPopups: any[] }
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [expandedReviewId, setExpandedReviewId] = useState<string | null>(null);
+  const [view, setView] = useState<'all' | 'review'>('all');
+
+  // 자동 게시되었고 아직 관리자가 검수하지 않은 팝업 (STEP M-2 사후검수)
+  const isPendingReview = (p: any) => !!p.autoPublication && !p.autoPublication.reviewedAt;
+  const pendingReviewCount = popups.filter(isPendingReview).length;
+  const displayedPopups = view === 'review' ? popups.filter(isPendingReview) : popups;
 
   const fetchPopups = async (category: string) => {
     setLoading(true);
@@ -43,6 +49,30 @@ export default function PopupsClient({ initialPopups }: { initialPopups: any[] }
   const handleCategoryChange = (cat: string) => {
     setActiveCategory(cat);
     fetchPopups(cat);
+  };
+
+  const handleViewChange = async (next: 'all' | 'review') => {
+    if (next === 'review' && activeCategory !== 'ALL') {
+      // 검수 대기는 카테고리와 무관하게 전부 보여야 하므로 전체를 다시 불러온다
+      setActiveCategory('ALL');
+      await fetchPopups('ALL');
+    }
+    setView(next);
+  };
+
+  const handleReview = async (id: string) => {
+    try {
+      const res = await fetch(`/api/admin/popups/${id}/review`, { method: 'POST' });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setPopups(prev => prev.map(p => (
+        p.id === id && p.autoPublication
+          ? { ...p, autoPublication: { ...p.autoPublication, reviewedAt: data.reviewedAt } }
+          : p
+      )));
+    } catch {
+      alert('검수 완료 처리에 실패했습니다.');
+    }
   };
 
   const handleDelete = async (id: string, name: string) => {
@@ -104,7 +134,17 @@ export default function PopupsClient({ initialPopups }: { initialPopups: any[] }
       }
 
       const updated = await res.json();
-      setPopups(prev => prev.map(p => (p.id === id ? updated : p)));
+      setPopups(prev => prev.map(p => (
+        p.id === id
+          ? {
+              ...updated,
+              reviews: p.reviews,
+              autoPublication: p.autoPublication
+                ? { ...p.autoPublication, reviewedAt: p.autoPublication.reviewedAt ?? new Date().toISOString() }
+                : null,
+            }
+          : p
+      )));
       setEditingId(null);
       alert('수정되었습니다.');
     } catch (error: any) {
@@ -125,6 +165,28 @@ export default function PopupsClient({ initialPopups }: { initialPopups: any[] }
         </Link>
       </div>
 
+      <div className="flex gap-2 pb-4">
+        <button
+          onClick={() => handleViewChange('all')}
+          className={`px-4 py-2 font-bold border-2 border-ink shadow-[2px_2px_0_theme(colors.ink)] transition-colors ${
+            view === 'all' ? 'bg-ink text-white shadow-none translate-x-[2px] translate-y-[2px]' : 'bg-white text-ink hover:bg-neutral-100'
+          }`}
+        >
+          전체
+        </button>
+        <button
+          onClick={() => handleViewChange('review')}
+          className={`px-4 py-2 font-bold border-2 border-ink shadow-[2px_2px_0_theme(colors.ink)] transition-colors ${
+            view === 'review' ? 'bg-ink text-white shadow-none translate-x-[2px] translate-y-[2px]' : 'bg-white text-ink hover:bg-neutral-100'
+          }`}
+        >
+          자동등록 검수 대기
+          <span className={`ml-2 px-1.5 py-0.5 border-2 border-ink text-xs ${pendingReviewCount > 0 ? 'bg-brandRed text-white' : 'bg-neutral-100 text-ink'}`}>
+            {pendingReviewCount}
+          </span>
+        </button>
+      </div>
+
       <div className="flex gap-2 overflow-x-auto pb-4 mb-4 hide-scrollbar">
         {CATEGORIES.map(cat => (
           <button
@@ -143,10 +205,12 @@ export default function PopupsClient({ initialPopups }: { initialPopups: any[] }
       <div className="flex flex-col gap-4">
         {loading ? (
           <div className="p-8 bg-white border-2 border-ink text-center font-bold">로딩 중...</div>
-        ) : popups.length === 0 ? (
-          <div className="p-8 bg-white border-2 border-ink text-center font-bold">등록된 팝업이 없습니다.</div>
+        ) : displayedPopups.length === 0 ? (
+          <div className="p-8 bg-white border-2 border-ink text-center font-bold">
+            {view === 'review' ? '검수 대기 중인 자동등록 팝업이 없습니다.' : '등록된 팝업이 없습니다.'}
+          </div>
         ) : (
-          popups.map(popup => (
+          displayedPopups.map(popup => (
             <div key={popup.id} className="bg-white border-2 border-ink shadow-[4px_4px_0_theme(colors.ink)]">
               <div className="p-4 flex items-center justify-between border-b-2 border-ink">
                 <div>
@@ -161,14 +225,47 @@ export default function PopupsClient({ initialPopups }: { initialPopups: any[] }
                     }`}>
                       {popup.status === 'ongoing' ? '진행중' : popup.status === 'ended' ? '종료' : '예정'}
                     </span>
+                    {popup.autoPublication && (
+                      <span className="px-2 py-0.5 bg-brandBlue text-white border-2 border-ink text-[10px] font-bold">
+                        자동등록
+                      </span>
+                    )}
+                    {isPendingReview(popup) && (
+                      <span className="px-2 py-0.5 bg-brandYellow text-ink border-2 border-ink text-[10px] font-bold">
+                        검수 대기
+                      </span>
+                    )}
                   </div>
                   <h2 className="font-bold text-lg">{popup.name}</h2>
                   <p className="text-sm text-neutral-600 font-mono">
                     {new Date(popup.startDate).toLocaleDateString()} ~ {popup.endDate ? new Date(popup.endDate).toLocaleDateString() : ''}
                   </p>
+                  {popup.autoPublication && (
+                    <p className="text-xs text-neutral-600 mt-1">
+                      {popup.address}
+                      {popup.sourceUrl && (
+                        <a
+                          href={popup.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-2 font-bold text-brandBlue underline"
+                        >
+                          출처 열기 ↗
+                        </a>
+                      )}
+                    </p>
+                  )}
                 </div>
                 
                 <div className="flex gap-2">
+                  {isPendingReview(popup) && (
+                    <button
+                      onClick={() => handleReview(popup.id)}
+                      className="px-3 py-1.5 bg-brandBlue text-white border-2 border-ink font-bold text-sm hover:opacity-90 transition-opacity"
+                    >
+                      검수 완료
+                    </button>
+                  )}
                   <button 
                     onClick={() => {
                       setExpandedReviewId(expandedReviewId === popup.id ? null : popup.id);

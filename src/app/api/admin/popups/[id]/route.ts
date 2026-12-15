@@ -91,6 +91,17 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       },
     });
 
+    // 자동 게시된 팝업을 관리자가 직접 수정했다면 검수 완료로 간주 (STEP M-2)
+    // 테이블 미생성 등으로 실패해도 수정 자체는 성공시킨다.
+    try {
+      await prisma.autoPublication.updateMany({
+        where: { popupId: params.id, reviewedAt: null },
+        data: { reviewedAt: new Date() },
+      });
+    } catch (e) {
+      console.error('AutoPublication review mark failed (migration 적용 여부 확인):', e);
+    }
+
     return NextResponse.json(updatedPopup);
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -106,6 +117,47 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
     const session = await auth();
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // 자동 게시된 팝업을 삭제하는 경우: 다음 자동수집에서 같은 팝업이 되살아나지 않도록
+    // 'rejected' 제보(tombstone)를 남긴다. (수집기의 중복 판정이 최근 120일 제보 이력을 참조)
+    let isAutoPublished = false;
+    try {
+      isAutoPublished = !!(await prisma.autoPublication.findUnique({
+        where: { popupId: params.id },
+        select: { popupId: true },
+      }));
+    } catch {
+      // 테이블 미생성 환경에서는 일반 삭제로 진행
+    }
+
+    if (isAutoPublished) {
+      const popup = await prisma.popup.findUnique({
+        where: { id: params.id },
+        include: { brand: true },
+      });
+      if (popup) {
+        await prisma.$transaction([
+          prisma.submission.create({
+            data: {
+              status: 'rejected',
+              submitterContact: 'auto-collector:deleted',
+              popupData: {
+                name: popup.name,
+                brand: popup.brand?.name ?? null,
+                category: popup.category,
+                address: popup.address,
+                startDate: popup.startDate.toISOString().slice(0, 10),
+                endDate: popup.endDate ? popup.endDate.toISOString().slice(0, 10) : null,
+                sourceUrl: popup.sourceUrl,
+                tombstone: true,
+              },
+            },
+          }),
+          prisma.popup.delete({ where: { id: params.id } }),
+        ]);
+        return NextResponse.json({ success: true, tombstone: true });
+      }
     }
 
     await prisma.popup.delete({
