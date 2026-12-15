@@ -57,7 +57,7 @@ export function normalizeCategory(v: unknown): unknown {
   return v;
 }
 
-const candidateSchema = z.object({
+export const candidateSchema = z.object({
   name: z.string().min(2),
   brandName: z.string().nullable().optional().transform(v => (v && v.trim() ? v.trim() : null)),
   category: z.preprocess(normalizeCategory, z.enum(['FASHION', 'BEAUTY', 'FOOD', 'GOODS', 'EXHIBIT', 'ETC'])),

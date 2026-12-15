@@ -53,7 +53,7 @@ export default function SubmissionsClient({ initialSubmissions }: { initialSubmi
                     <h2 className="font-bold text-lg">{sub.popupData.name}</h2>
                     {isAuto && (
                       <span className="px-2 py-0.5 bg-brandBlue text-white text-xs font-bold border border-ink shadow-[1px_1px_0_theme(colors.ink)]">
-                        자동수집
+                        {sub.popupData?.autoMeta?.origin === 'admin-paste' ? '공식 일정 가져오기' : '자동수집'}
                       </span>
                     )}
                     {verificationInfo && (

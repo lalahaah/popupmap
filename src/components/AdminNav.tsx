@@ -9,6 +9,7 @@ export default function AdminNav({ reviewCount = 0, inquiryCount = 0, recheckCou
   const links = [
     { href: '/admin/submissions', label: '등록 대기 (Submissions)' },
     { href: '/admin/popups', label: '전체 팝업 관리 (Popups)' },
+    { href: '/admin/import', label: '공식 일정 가져오기 (Import)' },
     { href: '/admin/rechecks', label: '재검증 (Rechecks)' },
     { href: '/admin/inquiries', label: '브랜드 문의 (Inquiries)' },
     { href: '/admin/stats', label: '통계 (Stats)' },
@@ -16,7 +17,7 @@ export default function AdminNav({ reviewCount = 0, inquiryCount = 0, recheckCou
   ];
 
   return (
-    <div className="bg-ink text-white p-4 flex gap-4 font-bold shadow-md">
+    <div className="bg-ink text-white p-4 flex flex-wrap gap-x-4 gap-y-2 font-bold shadow-md">
       {links.map(link => (
         <Link 
           key={link.href} 
