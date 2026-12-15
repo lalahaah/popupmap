@@ -143,7 +143,7 @@ export function BrandInquiryForm() {
         <input type="checkbox" name="consent" required className="w-4 h-4 mt-0.5 shrink-0" />
         <span>
           <b>[필수] 개인정보 수집·이용에 동의합니다.</b> 수집 항목: 브랜드명, 담당자명, 이메일, 연락처(선택) · 목적: 광고·제휴 문의 응대 ·
-          문의 처리가 끝나면 지체 없이 파기합니다. 자세한 내용은 <Link href="/privacy" className="underline text-brandBlue" target="_blank">개인정보처리방침</Link>을 확인해주세요.
+          보유 기간: 문의 접수일로부터 1년 후 지체 없이 파기(계약이 체결된 경우 관계 법령에 따라 계약·정산 자료로 별도 보관). 자세한 내용은 <Link href="/privacy" className="underline text-brandBlue" target="_blank">개인정보처리방침</Link>을 확인해주세요.
         </span>
       </label>
 
