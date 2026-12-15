@@ -191,7 +191,13 @@ enum SubStatus { pending approved rejected }
       - 사후검수: `/admin/popups`에 "자동등록 검수 대기" 탭·뱃지·"검수 완료" 버튼, 관리자 상단 네비에 대기 건수 표시. 수정 저장 시 자동 검수 완료 처리.
       - 삭제 메모리: 자동등록 팝업을 관리자가 삭제하면 `rejected` Submission(tombstone)을 남겨 다음 수집에서 부활하지 않도록 함(중복 판정이 제보 이력 120일을 봄).
       - 수집 크론 `maxDuration` 60→120초(지오코딩 단계 추가분).
-- [ ] **STEP M-3** — 진행 중/예정 팝업 주 1회 재검증 (종료일 변경·조기종료·연장 감지 → 관리자 알림 큐)
+- [x] **STEP M-3** — 진행 중/예정 팝업 주 1회 재검증 (종료일 변경·조기종료·연장 감지 → 관리자 알림 큐)
+      - 신규: `src/lib/recheck/{config,signals,decide,run}.ts`, `src/app/api/cron/recheck-popups/route.ts`, `src/app/admin/rechecks/{page,RechecksClient}.tsx`, `src/app/api/admin/rechecks/[popupId]/ack/route.ts`, `prisma/migrations/20261216000000_add_popup_recheck`
+      - 수정: `src/lib/collector/verify.ts`(`fetchPageText`/`judgeCandidate` 분리 + `httpStatus` 추가, 동작 동일), `prisma/schema.prisma`(PopupRecheck), `vercel.json`(크론 `45 15 * * 1,4`), `AdminNav`/`admin/layout.tsx`(뱃지), `admin/popups/{page,PopupsClient}.tsx`(`?edit=ID` 진입)
+      - 설계 원칙: **알림 피로 방지** — 기준선(첫 검사)은 저장만, 이전에 확인되던 것이 달라질 때만 알림. 관리자가 "확인 완료"한 사유는 재알림 없음(새 사유는 알림). 일시 오류는 연속 2회부터, 404/410은 즉시.
+      - 감지 한계(알림이 오지 않는 경우): ① 처음부터 읽을 수 없는 출처(SNS·로그인 필요·봇 차단) ② 처음부터 일정이 본문에 없던 출처 ③ 이미지/영상으로만 안내되는 변경 ④ 규칙에 없는 표현의 변경 안내. 이런 팝업은 사람이 가끔 확인해야 함.
+      - 크론 `CRON_SECRET` 미설정이면 401(비어 있어도 통과하지 않음)
+      - **후속(미구현)**: 알림 이메일/푸시, 변경 날짜 자동 제안(LLM), 자동 수정·종료 처리(현재는 알림 큐까지만), 기존 `update-status` 크론의 `CRON_SECRET` 미설정 시 인증 우회 가능성 정리(M-7)
 - [x] **STEP M-4** — 스폰서 슬롯: `isSponsored` 팝업 목록 상단 고정 + 지도 핀 강조 + "AD" 표기(표시광고 규정). `Brand.isPartner` 뱃지
       - 목표: 광고주가 비용을 내면 눈에 띄는 노출을 주는 가장 가벼운 MVP. **DB 스키마 변경 없음**(기간 제한은 팝업 종료로 자연 만료).
       - 공개 API: `GET /api/popups` 응답에 `isSponsored`, `brand{name,isPartner}` 추가. 타입 `src/types/popup.ts` 확장.

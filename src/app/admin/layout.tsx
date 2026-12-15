@@ -9,6 +9,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   let reviewCount = 0;
   let inquiryCount = 0;
+  let recheckCount = 0;
   if (session?.user) {
     try {
       reviewCount = await prisma.autoPublication.count({ where: { reviewedAt: null } });
@@ -20,11 +21,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     } catch {
       // BrandInquiry 마이그레이션 전에는 0으로 표시
     }
+    try {
+      recheckCount = await prisma.popupRecheck.count({ where: { needsReview: true } });
+    } catch {
+      // PopupRecheck 마이그레이션 전에는 0으로 표시
+    }
   }
 
   return (
     <div className="min-h-screen flex flex-col">
-      {session?.user && <AdminNav reviewCount={reviewCount} inquiryCount={inquiryCount} />}
+      {session?.user && <AdminNav reviewCount={reviewCount} inquiryCount={inquiryCount} recheckCount={recheckCount} />}
       <div className="flex-1">
         {children}
       </div>

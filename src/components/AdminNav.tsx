@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-export default function AdminNav({ reviewCount = 0, inquiryCount = 0 }: { reviewCount?: number; inquiryCount?: number }) {
+export default function AdminNav({ reviewCount = 0, inquiryCount = 0, recheckCount = 0 }: { reviewCount?: number; inquiryCount?: number; recheckCount?: number }) {
   const pathname = usePathname();
 
   const links = [
     { href: '/admin/submissions', label: '등록 대기 (Submissions)' },
     { href: '/admin/popups', label: '전체 팝업 관리 (Popups)' },
+    { href: '/admin/rechecks', label: '재검증 (Rechecks)' },
     { href: '/admin/inquiries', label: '브랜드 문의 (Inquiries)' },
     { href: '/admin/stats', label: '통계 (Stats)' },
   ];
@@ -25,6 +26,11 @@ export default function AdminNav({ reviewCount = 0, inquiryCount = 0 }: { review
           {link.href === '/admin/popups' && reviewCount > 0 && (
             <span className="ml-2 px-1.5 py-0.5 bg-brandRed text-white text-xs rounded">
               검수 {reviewCount}
+            </span>
+          )}
+          {link.href === '/admin/rechecks' && recheckCount > 0 && (
+            <span className="ml-2 px-1.5 py-0.5 bg-brandRed text-white text-xs rounded">
+              확인 {recheckCount}
             </span>
           )}
           {link.href === '/admin/inquiries' && inquiryCount > 0 && (
