@@ -176,7 +176,7 @@ function cleanHtml(rawHtml: string): string {
 /**
  * 텍스트 정규화: 소문자화 및 한글/영문/숫자만 남김
  */
-function normalizeText(str: string): string {
+export function normalizeText(str: string): string {
   return str.toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
 }
 

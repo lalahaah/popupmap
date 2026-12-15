@@ -180,9 +180,13 @@ enum SubStatus { pending approved rejected }
       - 수정: `prisma/schema.prisma`, `src/app/layout.tsx`, `src/components/detail/PopupDetail.tsx`, `src/app/popup/[id]/page.tsx`, `src/components/AdminNav.tsx`, `.env.local.example`, `src/app/privacy/page.tsx`(분석 도구 고지 1문단)
       - 개인정보: 이벤트에 IP/UA/사용자 식별자 저장하지 않음 (popupId, type, createdAt만)
       - 배포 순서: Supabase에 migration 적용(`prisma migrate deploy`) → push. 미적용 상태여도 `viewCount`는 증가하고 이벤트 insert만 조용히 실패하도록 설계
-- [ ] **STEP M-1** — 수집 소스 재설계 (※ 네이버 검색 API 기반안 폐기)
+- [x] **STEP M-1** — 수집 소스 재설계 (※ 네이버 검색 API 기반안 폐기) — 1차 완료(공식 일정 붙여넣기 + 그라운딩 수집기 스위치)
       - 폐기 사유: NAVER API HUB 검색 API 특약(2026-10-07 시행)이 ① "네이버 검색결과를 제공하기 위한 목적으로만" 이용, ② 데이터(가공·파생물 포함) 복사·저장·캐싱 금지(임시 보관 24시간/최대 21일), ③ "데이터를 AI에 입력하거나 학습·개선·평가 및 노출 등에 활용" 금지, ④ "검색 API 서비스를 활용하여 수익을 얻는 행위" 금지. 후보 수집→LLM 추출→DB 저장→스폰서 수익화 구조와 정면 충돌. (출처: NAVER API HUB 서비스 이용 약관 PDF, 검색 API 특약 1.1~1.4)
       - 대안(약관 확인 후 소규모 시험): 한국관광공사 TourAPI(공공데이터포털), 몰·백화점 공식 팝업 일정(수동 열람 기반), 브랜드 직접 등록(M-5). 기존 Gemini 수집기는 유지하되 구글 그라운딩 약관 별도 확인 필요.
+      - **약관 점검 결과(2026-12)**: Gemini API 추가 약관의 "Grounding with Google Search" 조항은 검색 요약 기준으로 Grounded Results·Search Suggestions의 저장·캐싱·복사·재배포·분석·학습을 금지하고(예외: 표시 최적화용 텍스트 30일/채팅 기록 6개월 등 — **문서 버전마다 기간이 달라 확정 못 함**), 질문한 본인에게만 표시하도록 한다. 약관 원문(ai.google.dev)은 이 개발 환경에서 열리지 않아 **원문 직접 확인은 못 했다**. 후보를 DB에 저장해 전체 방문자에게 보여주는 기존 수집기(L-30/M-2)는 충돌 소지가 있어 **사용자 결정으로 기본 OFF**.
+      - **TourAPI**: 관광·축제 행사 위주라 팝업스토어가 거의 없을 가능성이 높고, 운영 키 신청·약관(상업적 이용·저장) 원문 확인이 필요해 이번엔 미구현(후보로 유지). data.go.kr 접속도 이 개발 환경에서는 막혀 호출 테스트 불가.
+      - **구현**: ① `COLLECTOR_ENABLED=1`일 때만 `/api/cron/collect-popups`가 동작(기본 OFF, 꺼져 있으면 200 `{skipped:'disabled'}`). ② **공식 일정 붙여넣기 도구** `/admin/import`(`POST /api/admin/import`, `src/lib/collector/extract-text.ts`): 관리자가 공식 페이지를 직접 읽고 본문을 붙여넣으면(최대 3만 자) Gemini가 **검색 도구 없이** 붙여넣은 글만 구조화 → 붙여넣은 글과 대조(`judgeCandidate` 재사용, AI가 지어낸 항목은 "글에서 이름 미확인") → 기존 등록·배치 내 중복 표시(출처 주소가 같아도 중복으로 보지 않음) → 관리자가 고른 것만 승인 대기 큐(`Submission` pending, `autoMeta.origin='admin-paste'`, "공식 일정 가져오기" 뱃지)에 추가. 바로 게시되지 않고 기존 승인 화면(전체 필드 편집)에서 게시. 스키마 변경 없음.
+      - **후속**: 브랜드 직접 등록 폼(공식 출처 표시), TourAPI 시험 연동, 그라운딩 수집기 약관 원문 확인 후 ON/제거 결정, 몰·백화점별 정형 파서.
 - [x] **STEP M-2** — 자동 게시 + 사후검수 (승인 큐 병목 해소)
       - 자동 게시 조건(전부 충족 시에만): 출처검증 `verified` + 종료일 존재 + 시작≤종료·기간 120일 이하 + 모호하지 않은 주소 + 카카오 **주소검색(address) 매칭 성공**(키워드 대체검색 불가) + 한국 좌표 범위 + 중복 아님. 미충족 건은 기존처럼 승인 큐(`Submission`)로, 사유를 `autoMeta.queueReason`에 기록.
       - `AUTO_PUBLISH=1` 환경변수가 있을 때만 실제 게시(기본 OFF). OFF에서도 `dryRun=1`이 "게시될 후보/큐로 갈 후보와 사유"를 보여줌 → 먼저 눈으로 검증한 뒤 ON.
