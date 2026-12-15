@@ -3,10 +3,17 @@ import { FETCH_TIMEOUT_MS, MAX_HTML_BYTES } from './config';
 
 export type VerificationLevel = 'verified' | 'name_only' | 'unreadable' | 'mismatch';
 
+export interface AddressCheck {
+  matched: boolean;
+  detail: string;
+}
+
 export interface VerificationResult {
   level: VerificationLevel;
   detail: string;
   finalUrl?: string;
+  // 이름·일정이 확인된 경우에만 채워짐: 출처 본문에 주소(도로명+번호 또는 장소명)가 실제로 있는지
+  address?: AddressCheck;
 }
 
 // 일반어 토큰 목록 (이름 매칭에서 제외)
@@ -197,6 +204,52 @@ function generateDateVariants(dateStr: string): string[] {
   ];
 }
 
+// 행정구역/층/호수 등 장소 식별력이 없는 토큰
+const ADMIN_SUFFIX = /(특별시|광역시|특별자치시|특별자치도|[시군구동읍면리도])$/;
+const FLOOR_UNIT = /^(b?\d+층|지하\d*층?|\d+호|\d+관|\d+f|b\d+f?|\d+-\d+)$/i;
+
+/**
+ * 후보 주소가 출처 본문에 실제로 등장하는지 확인한다. (보수적: 애매하면 false → 사람 검수)
+ * 통과 조건: (1) 도로명+건물번호가 본문에 있다, 또는 (2) 주소 뒤쪽의 장소명(건물/매장명) 토큰이 본문에 있다.
+ */
+export function checkAddressInBody(address: string, normalizedBody: string): AddressCheck {
+  const addr = (address || '').trim();
+  if (!addr) return { matched: false, detail: '주소 없음' };
+
+  // 도로명: "연무장5길", "한강대로23길", "소월로20길", "성수이로7가길", "올림픽로"
+  const roadRe = /([가-힣A-Za-z]+(?:대로|로)(?:\d+(?:번|가)?길)?|[가-힣A-Za-z]+\d+(?:번|가)?길)\s*(\d+(?:-\d+)?)?/;
+  const m = addr.match(roadRe);
+  let rest = addr;
+
+  if (m) {
+    const road = normalizeText(m[1]);
+    const num = m[2] ? normalizeText(m[2]) : '';
+    rest = addr.slice((m.index ?? 0) + m[0].length);
+    if (num && road && normalizedBody.includes(road + num)) {
+      return { matched: true, detail: `도로명+번호 확인: ${m[1]} ${m[2]}` };
+    }
+  }
+
+  // 장소명 토큰 (건물/매장명): 도로명 뒤에 오는 말만 사용. 도로명이 없으면 주소 전체에서 행정구역·층수 제외
+  const venueTokens = rest
+    .split(/[\s,()]+/)
+    .map((t) => t.trim())
+    .filter((t) => normalizeText(t).length >= 3 && !ADMIN_SUFFIX.test(t) && !FLOOR_UNIT.test(t));
+
+  for (const t of venueTokens) {
+    if (normalizedBody.includes(normalizeText(t))) {
+      return { matched: true, detail: `장소명 확인: ${t}` };
+    }
+  }
+
+  return {
+    matched: false,
+    detail: m
+      ? `본문에서 주소 미확인 (도로명 ${m[1]}${m[2] ? ' ' + m[2] : ''}, 장소명 후보 [${venueTokens.join(', ')}])`
+      : `도로명 형식이 아니고 장소명도 본문에서 미확인 (후보 [${venueTokens.join(', ')}])`,
+  };
+}
+
 export async function verifyCandidate(candidate: RawCandidate): Promise<VerificationResult> {
   // 1. SSRF 1차 검사
   const initialCheck = isSafeUrl(candidate.sourceUrl);
@@ -375,11 +428,14 @@ export async function verifyCandidate(candidate: RawCandidate): Promise<Verifica
     }
   }
 
+  const address = checkAddressInBody(candidate.address, normalizedBody);
+
   if (dateMatched) {
     return {
       level: 'verified',
       detail: `이름 및 일정 모두 본문에서 확인됨 (본문 ${bodyText.length}자, HTTP ${httpStatus ?? 200})`,
       finalUrl,
+      address,
     };
   }
 

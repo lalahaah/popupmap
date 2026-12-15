@@ -442,6 +442,7 @@ export async function runCollector(options: RunCollectorOptions = {}) {
         finalUrl: c.effectiveUrl, // 최종
         verification: c.result.level,
         detail: c.result.detail,
+        addressCheck: c.result.address ?? null,
       })),
       // 자동 게시가 켜졌다면(AUTO_PUBLISH=1) 어떻게 되는지 미리보기 (이 호출은 DB에 아무것도 쓰지 않음)
       autoPublishPreview: decisions.map((d) => ({
