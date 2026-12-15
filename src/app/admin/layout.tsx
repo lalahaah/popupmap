@@ -8,17 +8,23 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const session = await auth();
 
   let reviewCount = 0;
+  let inquiryCount = 0;
   if (session?.user) {
     try {
       reviewCount = await prisma.autoPublication.count({ where: { reviewedAt: null } });
     } catch {
       // AutoPublication 마이그레이션 전에는 0으로 표시
     }
+    try {
+      inquiryCount = await prisma.brandInquiry.count({ where: { status: 'new' } });
+    } catch {
+      // BrandInquiry 마이그레이션 전에는 0으로 표시
+    }
   }
 
   return (
     <div className="min-h-screen flex flex-col">
-      {session?.user && <AdminNav reviewCount={reviewCount} />}
+      {session?.user && <AdminNav reviewCount={reviewCount} inquiryCount={inquiryCount} />}
       <div className="flex-1">
         {children}
       </div>

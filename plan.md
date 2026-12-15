@@ -202,7 +202,12 @@ enum SubStatus { pending approved rejected }
       - 관리자: `AdminPopupForm`에 "공식 파트너 브랜드" 체크박스(브랜드 입력 시에만 활성). `Brand.isPartner`는 브랜드 단위 값. 공통 헬퍼 `src/lib/brand.ts`(`resolveBrandId`): 신규 등록(`POST /api/popups`)·제보 승인은 해제(false)를 반영하지 않고 승격(true)만, 기존 팝업 수정(`PATCH`)은 브랜드명이 그대로일 때만 해제까지 반영(다른 브랜드로 바꿀 때 그 브랜드의 기존 파트너 상태를 지우지 않음). 관리자 목록에 "스폰서 AD"/"파트너" 뱃지.
       - **후속 과제(미구현)**: 스폰서 기간을 팝업 종료와 분리하려면 `Popup.sponsoredUntil`(DateTime?) 추가 + 만료 시 자동 해제(크론 또는 조회 시 판정). 스폰서가 3개를 넘으면 공정 로테이션(현재는 정렬 기준 상위 3개가 고정). 스폰서 노출/클릭 성과 리포트는 M-8과 연계.
 - [~] **STEP M-4.1** — **철회(사용자 결정, STEP N-2)**: 관리자 이미지 자동 가공(sharp)·카테고리 기본 이미지·출처 이미지 후보 보기 제안 모두 폐기. 이미지는 사용자가 저작권 없는 이미지를 고르거나 AI로 생성해 직접 업로드(이전 방식: 원본 저장 + URL 입력). 이미지 자동화는 요청 없이 제안/구현하지 않는다.
-- [ ] **STEP M-5** — `/for-brands`: 팝업 등록·노출·운영 대행 문의 폼 (라운드미디어 리드 수집, `BrandInquiry` 모델)
+- [x] **STEP M-5** — `/for-brands`: 팝업 등록·노출·운영 대행 문의 폼 (`BrandInquiry` 모델)
+      - 신규: `src/app/for-brands/page.tsx`, `src/components/forms/BrandInquiryForm.tsx`, `src/app/api/brand-inquiries/route.ts`, `src/lib/brand-inquiry.ts`(라벨 공통), `src/app/admin/inquiries/{page,InquiriesClient}.tsx`, `src/app/api/admin/inquiries/[id]/route.ts`(PATCH 상태·메모, DELETE), `prisma/migrations/20261215100000_add_brand_inquiry`
+      - 수정: `prisma/schema.prisma`, `AdminNav`(브랜드 문의 메뉴+신규 뱃지), `admin/layout.tsx`, `Sidebar`/`MobileSheet`(광고·제휴 문의 링크), `sitemap.ts`, `privacy/page.tsx`
+      - 스팸 방어: 동의 필수(`consentAt` 저장) / 숨김 입력칸(`website`) / 같은 이메일 24시간 3건·전체 1시간 30건 제한(DB 카운트, 서버리스 안전, IP 미저장)
+      - 개인정보: 이메일·연락처 포함 → 테이블 RLS 활성화(공개 API 차단), 관리자만 조회·삭제. **보유기간(확정): 접수일로부터 1년 후 파기, 계약 체결 건은 계약·정산 자료로 5년 별도 보관, 삭제 요청은 즉시 파기**(`/privacy` 3항 + 폼 동의 문구 반영). 자동 파기는 미구현 → 수동 삭제(관리자 문의함), 후속 STEP에서 만료 정리 기능 검토
+      - 후속(미구현): 신규 문의 알림 이메일, 문의→브랜드/팝업 등록 연결, 문의 CSV 내보내기
 - [ ] **STEP M-6** — SEO: 서버 렌더링 랜딩(`/area/[slug]`, `/this-week`, `/closing-soon`), Event JSON-LD, sitemap 정리(종료 팝업 우선순위 하향)
 - [ ] **STEP M-7** — 안정화: 메모리 rate limit → 서버리스 안전한 방식(Vercel Firewall/BotID 또는 DB 기반), `status.ts` KST 기준 통일, `GET /api/popups` bbox 쿼리+캐시 헤더, 수집 크론 `maxDuration` 조정
 - [ ] **STEP M-8** — 브랜드 성과 리포트: 팝업별 조회/클릭/공유 집계를 브랜드에 제공 (유료 노출 전환용)
