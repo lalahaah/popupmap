@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Popup } from '@/types/popup';
+import { trackPopupEvent } from '@/lib/track';
 
 interface Review {
   id: string;
@@ -24,7 +25,12 @@ export function PopupDetail({ popup, onClose, onShowOnMap }: PopupDetailProps) {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
 
+  useEffect(() => {
+    trackPopupEvent(popup.id, 'view');
+  }, [popup.id]);
+
   const handleShare = async () => {
+    trackPopupEvent(popup.id, 'share');
     try {
       const shareUrl = `${window.location.origin}/popup/${popup.id}`;
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -233,6 +239,7 @@ export function PopupDetail({ popup, onClose, onShowOnMap }: PopupDetailProps) {
               href={popup.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackPopupEvent(popup.id, 'outbound')}
               className="flex-1 py-3.5 bg-brandBlue text-white text-center font-bold border-2 border-ink shadow-[4px_4px_0_theme(colors.ink)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_theme(colors.ink)] transition-all text-sm flex items-center justify-center"
             >
               원문 보기 ↗

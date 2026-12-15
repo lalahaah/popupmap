@@ -29,6 +29,7 @@ model Popup {
   updatedAt   DateTime   @updatedAt
   brand       Brand?     @relation(fields: [brandId], references: [id])
   reviews     Review[]
+  events      PopupEvent[]
 
   @@index([lat, lng])
   @@index([status])
@@ -62,6 +63,19 @@ model Review {
   createdAt   DateTime @default(now())
   
   @@index([popupId])
+}
+
+// 사용자 행동 이벤트 (개인정보 미저장: IP/UA/식별자 없음)
+// type: 'view' | 'outbound' | 'share' — 확장 용이하도록 enum 대신 String 사용 (검증은 API zod)
+model PopupEvent {
+  id        String   @id @default(uuid())
+  popupId   String
+  popup     Popup    @relation(fields: [popupId], references: [id], onDelete: Cascade)
+  type      String
+  createdAt DateTime @default(now())
+
+  @@index([popupId, type])
+  @@index([createdAt])
 }
 
 enum Category {

@@ -9,6 +9,7 @@ export default function AdminNav() {
   const links = [
     { href: '/admin/submissions', label: '등록 대기 (Submissions)' },
     { href: '/admin/popups', label: '전체 팝업 관리 (Popups)' },
+    { href: '/admin/stats', label: '통계 (Stats)' },
   ];
 
   return (

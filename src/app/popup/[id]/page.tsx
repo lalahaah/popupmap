@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { TrackView } from "@/components/analytics/TrackView";
+import { TrackedLink } from "@/components/analytics/TrackedLink";
 
 interface PageProps {
   params: {
@@ -134,6 +136,7 @@ export default async function PopupPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col items-center py-6 px-4 sm:py-10">
+      <TrackView popupId={popup.id} />
       {/* Top Header */}
       <header className="w-full max-w-2xl mb-6 flex items-center justify-between">
         <Link
@@ -290,7 +293,8 @@ export default async function PopupPage({ params }: PageProps) {
           </Link>
 
           {popup.sourceUrl && (
-            <a
+            <TrackedLink
+              popupId={popup.id}
               href={popup.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -298,7 +302,7 @@ export default async function PopupPage({ params }: PageProps) {
             >
               <span>원문 보기</span>
               <span className="text-xs">↗</span>
-            </a>
+            </TrackedLink>
           )}
         </div>
       </main>
