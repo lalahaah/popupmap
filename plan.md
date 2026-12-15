@@ -208,7 +208,14 @@ enum SubStatus { pending approved rejected }
       - 스팸 방어: 동의 필수(`consentAt` 저장) / 숨김 입력칸(`website`) / 같은 이메일 24시간 3건·전체 1시간 30건 제한(DB 카운트, 서버리스 안전, IP 미저장)
       - 개인정보: 이메일·연락처 포함 → 테이블 RLS 활성화(공개 API 차단), 관리자만 조회·삭제. **보유기간(확정): 접수일로부터 1년 후 파기, 계약 체결 건은 계약·정산 자료로 5년 별도 보관, 삭제 요청은 즉시 파기**(`/privacy` 3항 + 폼 동의 문구 반영). 자동 파기는 미구현 → 수동 삭제(관리자 문의함), 후속 STEP에서 만료 정리 기능 검토
       - 후속(미구현): 신규 문의 알림 이메일, 문의→브랜드/팝업 등록 연결, 문의 CSV 내보내기
-- [ ] **STEP M-6** — SEO: 서버 렌더링 랜딩(`/area/[slug]`, `/this-week`, `/closing-soon`), Event JSON-LD, sitemap 정리(종료 팝업 우선순위 하향)
+- [x] **STEP M-6** — SEO: 서버 렌더링 랜딩(`/area/[slug]`, `/this-week`, `/closing-soon`), Event JSON-LD, sitemap 정리(종료 팝업 우선순위 하향)
+      - 신규: `src/app/{this-week,closing-soon}/page.tsx`, `src/app/area/[slug]/page.tsx`, `src/components/seo/{PopupLinkCard,SeoPageShell}.tsx`, `src/lib/{areas,geo,kst,seo-popups,json-ld}.ts`
+      - 수정: `src/app/popup/[id]/page.tsx`(canonical + Event JSON-LD), `src/app/sitemap.ts`, `Sidebar`/`MobileSheet`(링크)
+      - 지역은 `Popup`에 필드가 없어 중심 좌표+반경으로 판정. 지역 확장은 `areas.ts` 배열에 추가. 팝업 0건 지역은 noindex + sitemap 제외.
+      - 종료 팝업: 페이지는 유지, sitemap priority 0.3/monthly로 하향(진행·예정 0.8/daily). 랜딩에는 종료 팝업을 싣지 않음(KST 날짜로도 필터 → 크론 지연에도 안전).
+      - 스폰서: 랜딩(편집 페이지)에서는 상단 고정하지 않고 "AD 광고" 표기만 유지.
+      - JSON-LD: 팝업 이름·설명은 누구나 제보 가능한 값 → `serializeJsonLd`가 `<`/U+2028/2029 이스케이프. 장소명은 별도 필드가 없어 주소 사용.
+      - **후속(미구현)**: 랜딩·sitemap 캐시 헤더(M-7), 지역 소개 문구 보강(현재 한 줄 blurb — 콘텐츠가 얇으면 순위에 불리), 상세 페이지 `/popup/[id]` 내부 링크(같은 지역·관련 팝업), Search Console 색인 현황 점검 후 지역/문구 조정
 - [ ] **STEP M-7** — 안정화: 메모리 rate limit → 서버리스 안전한 방식(Vercel Firewall/BotID 또는 DB 기반), `status.ts` KST 기준 통일, `GET /api/popups` bbox 쿼리+캐시 헤더, 수집 크론 `maxDuration` 조정
 - [ ] **STEP M-8** — 브랜드 성과 리포트: 팝업별 조회/클릭/공유 집계를 브랜드에 제공 (유료 노출 전환용)
 

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { TrackView } from "@/components/analytics/TrackView";
 import { TrackedLink } from "@/components/analytics/TrackedLink";
+import { buildEventJsonLd, serializeJsonLd } from "@/lib/json-ld";
 
 interface PageProps {
   params: {
@@ -39,6 +40,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
+    alternates: { canonical: `/popup/${popup.id}` },
     openGraph: {
       title,
       description,
@@ -137,6 +139,10 @@ export default async function PopupPage({ params }: PageProps) {
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col items-center py-6 px-4 sm:py-10">
       <TrackView popupId={popup.id} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildEventJsonLd(popup)) }}
+      />
       {/* Top Header */}
       <header className="w-full max-w-2xl mb-6 flex items-center justify-between">
         <Link
