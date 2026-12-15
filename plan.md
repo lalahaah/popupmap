@@ -210,7 +210,7 @@ enum SubStatus { pending approved rejected }
       - 핀: 스폰서(진행/예정)는 노란 배경(`brandYellow`) + 큰 크기 + 굵은 테두리 + AD 마크, CustomOverlay zIndex 하이라이트 50 > 스폰서 10 > 일반 1. (당시에는 `.stub`/`.card-border`가 유틸리티를 덮어 `!bg-brandYellow`를 썼으나 STEP N-1에서 근본 해결되어 `!` 없이 `bg-brandYellow`.)
       - 카드: 스폰서 카드 `bg-brandYellow/10`, 파트너 브랜드는 "공식 파트너" 뱃지(스폰서 여부와 무관).
       - 관리자: `AdminPopupForm`에 "공식 파트너 브랜드" 체크박스(브랜드 입력 시에만 활성). `Brand.isPartner`는 브랜드 단위 값. 공통 헬퍼 `src/lib/brand.ts`(`resolveBrandId`): 신규 등록(`POST /api/popups`)·제보 승인은 해제(false)를 반영하지 않고 승격(true)만, 기존 팝업 수정(`PATCH`)은 브랜드명이 그대로일 때만 해제까지 반영(다른 브랜드로 바꿀 때 그 브랜드의 기존 파트너 상태를 지우지 않음). 관리자 목록에 "스폰서 AD"/"파트너" 뱃지.
-      - **후속 과제(미구현)**: 스폰서 기간을 팝업 종료와 분리하려면 `Popup.sponsoredUntil`(DateTime?) 추가 + 만료 시 자동 해제(크론 또는 조회 시 판정). 스폰서가 3개를 넘으면 공정 로테이션(현재는 정렬 기준 상위 3개가 고정). 스폰서 노출/클릭 성과 리포트는 M-8과 연계.
+      - **후속 과제**: ~~스폰서 기간(`sponsoredUntil`)·만료 자동 해제~~ → **M-9에서 구현**. 스폰서가 3개를 넘으면 공정 로테이션(현재는 정렬 기준 상위 3개가 고정). 스폰서 노출/클릭 성과 리포트는 M-8과 연계.
 - [~] **STEP M-4.1** — **철회(사용자 결정, STEP N-2)**: 관리자 이미지 자동 가공(sharp)·카테고리 기본 이미지·출처 이미지 후보 보기 제안 모두 폐기. 이미지는 사용자가 저작권 없는 이미지를 고르거나 AI로 생성해 직접 업로드(이전 방식: 원본 저장 + URL 입력). 이미지 자동화는 요청 없이 제안/구현하지 않는다.
 - [x] **STEP M-5** — `/for-brands`: 팝업 등록·노출·운영 대행 문의 폼 (`BrandInquiry` 모델)
       - 신규: `src/app/for-brands/page.tsx`, `src/components/forms/BrandInquiryForm.tsx`, `src/app/api/brand-inquiries/route.ts`, `src/lib/brand-inquiry.ts`(라벨 공통), `src/app/admin/inquiries/{page,InquiriesClient}.tsx`, `src/app/api/admin/inquiries/[id]/route.ts`(PATCH 상태·메모, DELETE), `prisma/migrations/20261215100000_add_brand_inquiry`
@@ -239,7 +239,15 @@ enum SubStatus { pending approved rejected }
       - 리포트: 상세 조회·원문 클릭·공유·원문 클릭률, 일별(KST) 막대+표, AD 노출 여부, 집계 기준 문구, 인쇄/PDF 저장. 건수만 표시(개인정보·다른 팝업·관리자 정보 없음).
       - 보안/운영: `noindex`·`no-referrer`·no-store, robots `/report` 차단, 잘못된 형식/폐기/없는 토큰은 모두 404. 열람 횟수(`openCount`/`lastOpenedAt`)는 봇·관리자 제외, IP 미저장.
       - 신규 테이블 `ReportLink`(RLS ON). 마이그레이션 `20261217000000_add_report_link` — 미실행 시 관리자 화면은 안내 문구, 공개 사이트는 정상.
-      - **한계/후속**: 목록·지도 노출수(impression) 미집계(조회=상세 열람), 스폰서 기간(`sponsoredUntil`) 미추적이라 "광고 기간 성과"를 따로 자르지 못함, 사이트 평균 대비 비교·CSV·만료일·브랜드별 묶음 리포트는 미구현.
+      - **한계/후속**: ~~목록·지도 노출수 미집계, 스폰서 기간 미추적~~ → **M-9에서 해결**. 사이트 평균 대비 비교·CSV·리포트 링크 만료일·브랜드별 묶음 리포트는 미구현.
+
+- [x] **STEP M-9** — 광고 판매 준비 (완료): 스폰서 기간 자동 해제 + 목록·지도 노출수 + 리포트 반영
+      - **DB** (`20261218000000_add_sponsored_until_and_impressions`, 멱등 SQL·RLS): `Popup.sponsoredUntil DateTime?`(null=무기한 → 기존 스폰서는 그대로), 신규 `PopupImpressionDaily(popupId, day[KST date], surface['list'|'map'], sponsored, count)` 복합 PK — 이벤트당 행이 아니라 하루 합계 1행(개인정보·IP 없음). **Popup에 컬럼이 생기므로 배포 순서: SQL 먼저 → 코드 머지**(반대면 팝업 조회 전체 실패).
+      - **만료 판정은 `src/lib/sponsor.ts`(`isSponsorActive`/`sponsorState`) 한 곳**: 종료일(KST) 당일까지 광고, 다음 날 0시 해제. DB의 `isSponsored`는 true로 남겨 이력 보존(리포트·관리자에서 "광고 종료"). 서버의 모든 읽기 경로(`GET /api/popups`·`seo-popups.ts`·`/popup/[id]`·`report.ts`)가 실효값을 `isSponsored`로 내보내므로 `sort-popups.ts`·핀·카드는 코드 변경 없이 자동 해제(크론·DB 갱신 없음). 공개 API 응답에는 `sponsoredUntil`을 싣지 않음. 지도 목록 CDN 캐시(1~3분)·ISR(5분) 때문에 해제 반영은 최대 수 분 지연.
+      - **관리자**: 폼에 "광고 종료일"(비우면 무기한, 지난 날짜면 경고), 저장 API 3곳(직접 등록·수정·제보 승인) zod 검증(`YYYY-MM-DD`, 광고를 끄면 종료일도 비움), 목록 뱃지 `스폰서 AD ~MM.DD`/`무기한`/`광고 종료 ~MM.DD`.
+      - **노출수**: `POST /api/impressions`(`{surface, ids≤60}`) ← 클라이언트 `trackImpression`(`src/lib/track.ts`). 기준 = 목록 카드 50% 이상 **1초 이상** 보임(`PopupCard` IntersectionObserver) / 핀이 지도 화면 안에 있고 지도가 **1초 멈춘 뒤**(`KakaoMap` idle). 탭 세션(sessionStorage)당 팝업·노출면별 1회, 숨김 탭 제외, 2초 모아 묶음 전송(pagehide 시 즉시). 서버: 봇 UA·UA 없음·로그인 관리자 제외(204), 본문 8KB·60개 상한, 존재하지 않는 ID 무시, `광고 여부`는 서버가 DB로 판정(클라이언트 값 불신), `INSERT … ON CONFLICT DO UPDATE count+1`로 원자적 합산(동시 40건 → 정확히 40 검증).
+      - **리포트**: `/report/[token]` — 광고 기간 표기(노출 중 ~날짜 / 종료), 노출·조회·노출 대비 조회율·원문클릭률 카드, "광고 기간 성과"(광고 중 집계된 노출만), 일별 노출/조회 막대 + 표(AD 노출 표시), 집계 기준 문구. `/admin/reports` — 후보/링크에 광고 상태 뱃지, 링크별 `노출·조회·원문클릭` 합계. 노출 테이블이 없으면 해당 항목만 "준비 중"(리포트·관리자 정상).
+      - **한계/후속**: 한 방문에서 같은 팝업은 1회(도달 근사, 순수 횟수 아님). IP 미저장이라 노출 API 남용 방지는 Vercel Firewall에 의존(전체 기준 상한 없음). 기존 조회/클릭/공유 이벤트(`PopupEvent`)는 관리자 접속을 제외하지 않음(노출수만 제외). `/this-week`·`/area/*` 등 SEO 랜딩 카드는 노출 미집계. 광고 시작일(`sponsoredFrom`)·예약 광고·스폰서 3개 초과 시 로테이션·팝업별 AD 노출 상한은 미구현.
 
 ### STEP N — 안정화 · 버그 수정
 

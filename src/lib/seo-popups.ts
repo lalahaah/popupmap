@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { distanceKm } from '@/lib/geo';
 import { Area } from '@/lib/areas';
 import { addDays, todayKst } from '@/lib/kst';
+import { isSponsorActive } from '@/lib/sponsor';
 
 // SEO 랜딩 페이지(/area, /this-week, /closing-soon)용 조회 (STEP M-6)
 
@@ -38,7 +39,7 @@ async function queryLivePopups(): Promise<SeoPopup[]> {
     startDate: r.startDate,
     endDate: r.endDate,
     images: r.images,
-    isSponsored: r.isSponsored,
+    isSponsored: isSponsorActive(r, today), // 스폰서 기간이 끝났으면 AD 표기도 해제 (STEP M-9)
     brandName: r.brand?.name ?? null,
   }));
 }
@@ -77,6 +78,7 @@ function queryRows(today: Date) {
       endDate: true,
       images: true,
       isSponsored: true,
+      sponsoredUntil: true,
       brand: { select: { name: true } },
     },
   });

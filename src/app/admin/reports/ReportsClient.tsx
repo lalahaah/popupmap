@@ -11,13 +11,24 @@ interface LinkRow {
   revokedAt: string | null;
   openCount: number;
   lastOpenedAt: string | null;
+  summary?: { impressions: number | null; view: number; outbound: number } | null;
 }
 interface PopupOption {
   id: string;
   name: string;
   status: string;
-  isSponsored: boolean;
+  sponsor: { state: 'off' | 'unlimited' | 'active' | 'expired'; until: string | null };
   brandName: string | null;
+}
+
+/** 광고 상태 뱃지 (끔이면 표시 없음) */
+function SponsorBadge({ sponsor }: { sponsor: PopupOption['sponsor'] }) {
+  if (sponsor.state === 'off') return null;
+  const until = sponsor.until ? sponsor.until.slice(5).replace('-', '.') : '';
+  if (sponsor.state === 'expired') {
+    return <span className="ml-2 px-1.5 py-0.5 bg-neutral-300 text-neutral-600 text-xs font-bold">광고 종료 ~{until}</span>;
+  }
+  return <span className="ml-2 px-1.5 py-0.5 bg-brandYellow text-ink text-xs font-bold">AD {until ? `~${until}` : '무기한'}</span>;
 }
 
 const fmt = (iso: string) =>
@@ -47,7 +58,7 @@ export default function ReportsClient({ initialLinks, popups }: { initialLinks: 
       if (!res.ok) throw new Error('링크 생성에 실패했습니다.');
       const { link } = await res.json();
       setLinks(prev => [
-        { id: link.id, token: link.token, popupId: popup.id, popupName: popup.name, createdAt: link.createdAt, revokedAt: null, openCount: 0, lastOpenedAt: null },
+        { id: link.id, token: link.token, popupId: popup.id, popupName: popup.name, createdAt: link.createdAt, revokedAt: null, openCount: 0, lastOpenedAt: null, summary: null },
         ...prev,
       ]);
     } catch (err: any) {
@@ -113,7 +124,7 @@ export default function ReportsClient({ initialLinks, popups }: { initialLinks: 
               <span className="text-sm min-w-0">
                 <span className="font-bold">{p.name}</span>
                 {p.brandName && <span className="text-neutral-500"> · {p.brandName}</span>}
-                {p.isSponsored && <span className="ml-2 px-1.5 py-0.5 bg-brandYellow text-ink text-xs font-bold">AD</span>}
+                <SponsorBadge sponsor={p.sponsor} />
                 {p.status === 'ended' && <span className="ml-2 text-xs text-neutral-500">(종료)</span>}
               </span>
               <button
@@ -148,6 +159,11 @@ export default function ReportsClient({ initialLinks, popups }: { initialLinks: 
                     생성 {fmt(l.createdAt)} · 열람 {l.openCount}회{l.lastOpenedAt ? ` · 최근 ${fmt(l.lastOpenedAt)}` : ''}
                   </span>
                 </div>
+                {l.summary && (
+                  <p className="text-xs font-mono text-neutral-600">
+                    노출 {l.summary.impressions === null ? '준비 중' : l.summary.impressions.toLocaleString('ko-KR')} · 조회 {l.summary.view.toLocaleString('ko-KR')} · 원문클릭 {l.summary.outbound.toLocaleString('ko-KR')}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {!l.revokedAt && (
                     <>

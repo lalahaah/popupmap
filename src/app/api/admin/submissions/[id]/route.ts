@@ -6,6 +6,7 @@ import { calculatePopupStatus } from '@/lib/status';
 import { revalidatePublicPopupPages } from '@/lib/revalidate-public';
 import { geocode } from '@/lib/geocode';
 import { resolveBrandId } from '@/lib/brand';
+import { isDateOnly, normalizeSponsoredUntil } from '@/lib/sponsor';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,7 @@ const approveSchema = z.object({
     sourceUrl: z.string().min(1, '원문 링크는 필수입니다.'),
     images: z.array(z.string()).default([]),
     isSponsored: z.boolean().default(false),
+    sponsoredUntil: z.string().nullish().refine((v) => !v || isDateOnly(v), { message: '스폰서 종료일 형식이 올바르지 않습니다.' }),
     isPartner: z.boolean().optional(),
   }),
 });
@@ -95,6 +97,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         sourceUrl: editedData.sourceUrl,
         images: editedData.images,
         isSponsored: editedData.isSponsored,
+        sponsoredUntil: normalizeSponsoredUntil(editedData.isSponsored, editedData.sponsoredUntil),
       },
     });
 

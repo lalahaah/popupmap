@@ -137,6 +137,7 @@ function EditForm({ submission, onSuccess, onCancel }: { submission: any, onSucc
           sourceUrl: data.sourceUrl,
           images,
           isSponsored: !!data.isSponsored,
+          sponsoredUntil: data.isSponsored ? data.sponsoredUntil || undefined : undefined,
           isPartner: !!data.isPartner,
         };
       }

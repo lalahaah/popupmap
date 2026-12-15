@@ -24,6 +24,9 @@ model Popup {
   sourceUrl   String?
   images      String[]
   isSponsored Boolean    @default(false)
+  // 스폰서 종료일(KST 날짜, UTC 자정 저장). null = 무기한. 이 날짜 당일까지 광고, 다음 날 0시에 자동 해제 (STEP M-9)
+  // 만료 판정은 src/lib/sponsor.ts의 isSponsorActive 한 곳에서만 한다.
+  sponsoredUntil DateTime?
   viewCount   Int        @default(0)
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
@@ -33,6 +36,7 @@ model Popup {
   autoPublication AutoPublication?
   recheck     PopupRecheck?
   reportLinks ReportLink[]
+  impressions PopupImpressionDaily[]
 
   @@index([lat, lng])
   @@index([status])
@@ -79,6 +83,23 @@ model PopupEvent {
 
   @@index([popupId, type])
   @@index([createdAt])
+}
+
+// 목록·지도 노출수 일별 합계 (STEP M-9) — 개인정보 없이 "건수"만 저장한다 (IP/UA/식별자 없음).
+// 이벤트마다 행을 만들지 않고 (팝업, KST 날짜, 노출면, 광고여부)별로 한 행에 합산 → 행 수가 방문량이 아니라 팝업 수 × 일수로만 늘어난다.
+// surface: 'list'(목록 카드가 화면에 보임) | 'map'(핀이 지도 화면 안에 표시됨)
+// sponsored: 집계 순간 이 팝업이 광고 노출 중이었는지(만료 반영) → "광고 기간 노출수"를 따로 셀 수 있다
+// 한 방문(탭 세션)에서 같은 팝업·같은 노출면은 1회만 집계된다 (클라이언트 sessionStorage 기준).
+model PopupImpressionDaily {
+  popupId   String
+  popup     Popup    @relation(fields: [popupId], references: [id], onDelete: Cascade)
+  day       DateTime @db.Date
+  surface   String
+  sponsored Boolean  @default(false)
+  count     Int      @default(0)
+
+  @@id([popupId, day, surface, sponsored])
+  @@index([day])
 }
 
 // 수집기가 자동 게시한 팝업의 메타/검수 상태 (STEP M-2)

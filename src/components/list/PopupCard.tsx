@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { Popup } from '@/types/popup';
+import { IMPRESSION_DWELL_MS, trackImpression } from '@/lib/track';
 
 export function PopupCard({ popup, onClick, isHighlighted }: { popup: Popup; onClick?: () => void; isHighlighted?: boolean }) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -9,6 +10,36 @@ export function PopupCard({ popup, onClick, isHighlighted }: { popup: Popup; onC
       cardRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }, [isHighlighted]);
+
+  // 노출수 집계 (STEP M-9): 카드가 50% 이상 1초 이상 화면에 보이면 "목록 노출" 1회. 같은 방문의 중복은 trackImpression이 막는다.
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            if (!timer) {
+              timer = setTimeout(() => {
+                trackImpression(popup.id, 'list');
+                observer.disconnect();
+              }, IMPRESSION_DWELL_MS);
+            }
+          } else if (timer) {
+            clearTimeout(timer);
+            timer = null;
+          }
+        }
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(el);
+    return () => {
+      if (timer) clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [popup.id]);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);

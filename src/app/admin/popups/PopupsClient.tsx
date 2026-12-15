@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AdminPopupForm, { PopupFormData } from '@/components/AdminPopupForm';
+import { sponsorState } from '@/lib/sponsor';
 
 const CATEGORIES = [
   { id: 'ALL', label: '전체' },
@@ -234,11 +235,19 @@ export default function PopupsClient({ initialPopups, initialEditingId = null }:
                     }`}>
                       {popup.status === 'ongoing' ? '진행중' : popup.status === 'ended' ? '종료' : '예정'}
                     </span>
-                    {popup.isSponsored && (
-                      <span className="px-2 py-0.5 bg-ink text-brandYellow border-2 border-ink text-[10px] font-bold">
-                        스폰서 AD
-                      </span>
-                    )}
+                    {popup.isSponsored && (() => {
+                      const state = sponsorState(popup);
+                      const until = popup.sponsoredUntil ? new Date(popup.sponsoredUntil).toISOString().slice(5, 10).replace('-', '.') : '';
+                      return state === 'expired' ? (
+                        <span className="px-2 py-0.5 bg-neutral-300 text-neutral-600 border-2 border-neutral-500 text-[10px] font-bold" title="스폰서 기간이 끝나 일반 팝업으로 표시 중입니다">
+                          광고 종료 ~{until}
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 bg-ink text-brandYellow border-2 border-ink text-[10px] font-bold">
+                          스폰서 AD{until ? ` ~${until}` : ' · 무기한'}
+                        </span>
+                      );
+                    })()}
                     {popup.brand?.isPartner && (
                       <span className="px-2 py-0.5 bg-brandBlue text-white border-2 border-ink text-[10px] font-bold">
                         파트너
@@ -354,6 +363,7 @@ export default function PopupsClient({ initialPopups, initialEditingId = null }:
                     detailImage: popup.images?.[1] || '',
                     brand: popup.brand?.name || '',
                     isPartner: !!popup.brand?.isPartner,
+                    sponsoredUntil: popup.sponsoredUntil ? new Date(popup.sponsoredUntil).toISOString().split('T')[0] : '',
                   }}
                   onSubmit={(data) => handleUpdate(popup.id, data)}
                   onCancel={() => setEditingId(null)}

@@ -6,6 +6,8 @@ import { calculatePopupStatus } from "@/lib/status";
 import { geocode } from "@/lib/geocode";
 import { resolveBrandId } from "@/lib/brand";
 import { revalidatePublicPopupPages } from "@/lib/revalidate-public";
+import { isDateOnly, isSponsorActive, normalizeSponsoredUntil } from "@/lib/sponsor";
+import { todayKst } from "@/lib/kst";
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +29,8 @@ const popupSchema = z.object({
   sourceUrl: z.string().optional(),
   images: z.array(z.string()).default([]),
   isSponsored: z.boolean().default(false),
+  // 스폰서 종료일 "YYYY-MM-DD"(한국시간, 그 날 끝까지 광고). 비우면 무기한 (STEP M-9)
+  sponsoredUntil: z.string().nullish().refine((v) => !v || isDateOnly(v), { message: "스폰서 종료일 형식이 올바르지 않습니다." }),
   isPartner: z.boolean().optional(),
 });
 
@@ -61,11 +65,12 @@ export async function POST(req: Request) {
       brandId = await resolveBrandId(parsedData.brand, parsedData.isPartner, false);
     }
 
-    const { brand: _brand, isPartner: _isPartner, ...dataForPopup } = parsedData;
+    const { brand: _brand, isPartner: _isPartner, sponsoredUntil: sponsoredUntilInput, ...dataForPopup } = parsedData;
 
     const popup = await prisma.popup.create({
       data: {
         ...dataForPopup,
+        sponsoredUntil: normalizeSponsoredUntil(parsedData.isSponsored, sponsoredUntilInput),
         lat: lat!,
         lng: lng!,
         brandId: brandId,
@@ -196,15 +201,22 @@ export async function GET(req: Request) {
         sourceUrl: true,
         viewCount: true,
         isSponsored: true,
+        sponsoredUntil: true,
         brand: { select: { name: true, isPartner: true } },
       }
     });
 
-    let popups = allPopups;
+    // 스폰서 기간이 끝난 팝업은 일반 팝업으로 내보낸다 (STEP M-9). 목록 정렬·핀·카드는 이 값만 보므로 별도 처리 없이 자동 해제된다.
+    // 광고 계약 종료일(sponsoredUntil)은 공개 응답에 싣지 않는다.
+    const today = todayKst();
+    let popups = allPopups.map(({ sponsoredUntil, ...popup }) => ({
+      ...popup,
+      isSponsored: isSponsorActive({ isSponsored: popup.isSponsored, sponsoredUntil }, today),
+    }));
 
     if (center) {
       const c = center;
-      popups = allPopups.filter(popup => getDistance(c.lat, c.lng, popup.lat, popup.lng) <= c.radius);
+      popups = popups.filter(popup => getDistance(c.lat, c.lng, popup.lat, popup.lng) <= c.radius);
     }
 
     // 공개 목록은 CDN에 짧게 캐시한다 (STEP M-7). 같은 주소(좌표·필터)로 몰려도 DB는 1분에 한 번만 조회.

@@ -15,6 +15,8 @@ export interface PopupFormData {
   cardImage: string;
   detailImage: string;
   isSponsored: boolean;
+  /** 스폰서 종료일(YYYY-MM-DD, 한국시간). 비우면 무기한 (STEP M-9) */
+  sponsoredUntil: string;
   isPartner: boolean;
 }
 
@@ -52,6 +54,7 @@ export default function AdminPopupForm({
     cardImage: initialData?.cardImage || '',
     detailImage: initialData?.detailImage || '',
     isSponsored: initialData?.isSponsored || false,
+    sponsoredUntil: initialData?.sponsoredUntil || '',
     isPartner: initialData?.isPartner || false,
   });
 
@@ -92,6 +95,10 @@ export default function AdminPopupForm({
       e.target.value = '';
     }
   };
+
+  // 한국시간 기준 오늘 (스폰서 종료일이 이미 지났는지 안내용)
+  const todayKstText = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+  const sponsorUntilPassed = formData.isSponsored && !!formData.sponsoredUntil && formData.sponsoredUntil < todayKstText;
 
   const handleSubmit = async () => {
     setLoading(true);
@@ -185,6 +192,32 @@ export default function AdminPopupForm({
           <input type="checkbox" name="isSponsored" checked={formData.isSponsored} onChange={handleChange} id="sponsor" className="w-4 h-4" />
           <label htmlFor="sponsor" className="text-sm font-bold">스폰서(광고) 여부</label>
           <span className="text-xs text-neutral-500">체크 시 목록 상단 고정(최대 3개) + 지도 핀 강조 + AD 표기</span>
+        </div>
+        <div className="col-span-2 flex flex-wrap items-center gap-2 -mt-2 pl-6">
+          <label htmlFor="sponsoredUntil" className={`text-xs font-bold ${formData.isSponsored ? '' : 'text-neutral-400'}`}>광고 종료일</label>
+          <input
+            type="date"
+            id="sponsoredUntil"
+            name="sponsoredUntil"
+            value={formData.isSponsored ? formData.sponsoredUntil : ''}
+            onChange={handleChange}
+            disabled={!formData.isSponsored}
+            className="p-1.5 border-2 border-ink text-sm font-mono disabled:opacity-40"
+          />
+          {formData.isSponsored && formData.sponsoredUntil && (
+            <button type="button" onClick={() => setFormData({ ...formData, sponsoredUntil: '' })} className="text-xs font-bold underline">
+              비우기(무기한)
+            </button>
+          )}
+          <span className={`text-xs ${sponsorUntilPassed ? 'text-brandRed font-bold' : 'text-neutral-500'}`}>
+            {!formData.isSponsored
+              ? '스폰서를 체크하면 종료일을 정할 수 있습니다'
+              : sponsorUntilPassed
+                ? '이미 지난 날짜입니다 — 저장해도 광고로 표시되지 않습니다'
+                : formData.sponsoredUntil
+                  ? `${formData.sponsoredUntil.replace(/-/g, '.')} 당일까지 광고, 다음 날 0시(한국시간)에 자동 해제`
+                  : '비워두면 무기한 (직접 끌 때까지 광고)'}
+          </span>
         </div>
         <div className="col-span-2 flex items-center gap-2">
           <input type="checkbox" name="isPartner" checked={formData.isPartner} onChange={handleChange} id="partner" disabled={!formData.brand.trim()} className="w-4 h-4" />

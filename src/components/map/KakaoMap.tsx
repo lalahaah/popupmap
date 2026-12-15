@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { loadKakaoMap } from '@/lib/kakao';
 import { Popup } from '@/types/popup';
 import { getPopupPinHtml } from './PopupPin';
+import { IMPRESSION_DWELL_MS, trackImpression } from '@/lib/track';
 
 declare global {
   interface Window {
@@ -31,6 +32,29 @@ export function KakaoMap({ popups, onSelectPopup, highlightedPopupId, mapCenter,
   const [map, setMap] = useState<any>(null);
   const mapInstanceRef = useRef<any>(null);
   const overlaysRef = useRef<Array<{ id: string; overlay: any; popup: Popup }>>([]);
+  const impressionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 노출수 집계 (STEP M-9): 지도가 1초 동안 멈춰 있을 때, 화면 안에 있는 핀을 "지도 노출"로 센다.
+  // 지도를 끌거나 확대하는 동안(idle 이벤트가 계속 초기화)은 세지 않고, 같은 방문의 중복은 trackImpression이 막는다.
+  const scheduleMapImpressions = () => {
+    if (impressionTimerRef.current) clearTimeout(impressionTimerRef.current);
+    impressionTimerRef.current = setTimeout(() => {
+      const instance = mapInstanceRef.current;
+      if (!instance || !window.kakao) return;
+      const bounds = instance.getBounds();
+      overlaysRef.current.forEach(({ popup }) => {
+        if (bounds.contain(new window.kakao.maps.LatLng(popup.lat, popup.lng))) {
+          trackImpression(popup.id, 'map');
+        }
+      });
+    }, IMPRESSION_DWELL_MS);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (impressionTimerRef.current) clearTimeout(impressionTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let observer: ResizeObserver | null = null;
@@ -67,6 +91,9 @@ export function KakaoMap({ popups, onSelectPopup, highlightedPopupId, mapCenter,
                 onMapMoved(center.getLat(), center.getLng());
               }
             });
+
+            // 지도 이동/확대가 끝나(idle) 1초가 지나면 화면 안 핀을 노출로 집계
+            window.kakao.maps.event.addListener(newMap, 'idle', scheduleMapImpressions);
 
             mapInstanceRef.current = newMap;
             setMap(newMap);
@@ -117,6 +144,9 @@ export function KakaoMap({ popups, onSelectPopup, highlightedPopupId, mapCenter,
       customOverlay.setMap(map);
       overlaysRef.current.push({ id: popup.id, overlay: customOverlay, popup });
     });
+
+    // 새 목록이 그려졌을 때(첫 로드·검색·필터)도 같은 기준으로 집계
+    scheduleMapImpressions();
   }, [map, popups]);
 
   useEffect(() => {
