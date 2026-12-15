@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledPlugins": {
+    "superpowers@anthropic-plugin-directory": false,
+    "vercel@anthropic-plugin-directory": false,
+    "activecampaign@knowledge-work-plugins": false,
+    "adspirer-ads-agent@knowledge-work-plugins": false,
+    "brand-voice@knowledge-work-plugins": false,
+    "cowork-plugin-management@knowledge-work-plugins": false,
+    "data@knowledge-work-plugins": false,
+    "design@knowledge-work-plugins": false,
+    "figma@knowledge-work-plugins": false,
+    "finance@knowledge-work-plugins": false,
+    "marketing@knowledge-work-plugins": false,
+    "monday-com@knowledge-work-plugins": false,
+    "operations@knowledge-work-plugins": false,
+    "product-management@knowledge-work-plugins": false,
+    "productivity@knowledge-work-plugins": false
+  }
+}
