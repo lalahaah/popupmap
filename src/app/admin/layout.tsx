@@ -2,12 +2,23 @@ import React from 'react';
 import AdminNav from '@/components/AdminNav';
 import { auth } from '@/lib/auth';
 import Link from 'next/link';
+import { prisma } from '@/lib/prisma';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
+
+  let reviewCount = 0;
+  if (session?.user) {
+    try {
+      reviewCount = await prisma.autoPublication.count({ where: { reviewedAt: null } });
+    } catch {
+      // AutoPublication 마이그레이션 전에는 0으로 표시
+    }
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
-      {session?.user && <AdminNav />}
+      {session?.user && <AdminNav reviewCount={reviewCount} />}
       <div className="flex-1">
         {children}
       </div>

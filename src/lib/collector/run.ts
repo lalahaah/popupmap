@@ -4,7 +4,10 @@ import {
   WINDOW_DAYS,
   MAX_CANDIDATES,
   MAX_PENDING_AUTO,
+  MAX_AUTO_PUBLISH,
+  isAutoPublishEnabled,
 } from './config';
+import { checkAutoPublishRules, resolveCoordsStrict, publishAutoPopup } from './publish';
 import { collectRawCandidates, RawCandidate } from './llm';
 import {
   verifyCandidate,
@@ -37,7 +40,7 @@ export interface RunCollectorOptions {
 export interface DroppedItem {
   name: string;
   sourceUrl: string;
-  reason: 'mismatch' | 'duplicate' | 'ended' | 'out_of_window' | 'unresolved_redirect' | 'invalid';
+  reason: 'mismatch' | 'duplicate' | 'ended' | 'out_of_window' | 'unresolved_redirect' | 'invalid' | 'queue_full';
   detail: string;
 }
 
@@ -60,7 +63,12 @@ export async function runCollector(options: RunCollectorOptions = {}) {
     return data && data.autoCollected === true;
   }).length;
 
-  if (pendingAuto >= MAX_PENDING_AUTO) {
+  // 자동 게시가 켜져 있으면 큐가 가득 차도 수집을 계속한다 (자동 게시분은 큐를 쓰지 않으므로).
+  // 이때 큐로 가야 하는 건은 아래 ⑪에서 폐기(queue_full)한다.
+  const autoEnabled = isAutoPublishEnabled();
+  const queueFull = pendingAuto >= MAX_PENDING_AUTO;
+
+  if (queueFull && !autoEnabled) {
     const elapsedMs = Date.now() - startTime;
     return {
       skipped: 'backlog',
@@ -278,11 +286,88 @@ export async function runCollector(options: RunCollectorOptions = {}) {
     else if (item.result.level === 'unreadable') unreadableCount++;
   }
 
-  // ⑪ DB 삽입 (dryRun이 아닌 경우)
-  let insertedCount = 0;
+  // ⑪ 자동 게시 판정: 규칙(동기) → 좌표 확보(카카오 주소검색) → 상한 적용
+  //    - 자동 게시가 꺼져 있고 dryRun도 아니면 판정을 건너뛴다 (기존 동작과 동일: 전부 승인 큐로)
+  //    - dryRun이면 꺼져 있어도 "켜졌다면 어떻게 되는지"를 계산해 보여준다
+  interface AutoDecision {
+    item: (typeof verifiedList)[number];
+    coords: { lat: number; lng: number } | null;
+    publish: boolean;
+    reason?: string; // 자동 게시되지 못한 사유 (승인 큐 행 사유)
+  }
+
+  const decisions: AutoDecision[] = verifiedList.map((item) => {
+    const rule = autoEnabled || dryRun
+      ? checkAutoPublishRules(item.candidate, item.result, item.effectiveUrl, todayKst)
+      : { ok: false, reason: undefined };
+    return { item, coords: null, publish: false, reason: rule.ok ? undefined : rule.reason };
+  });
+
+  if (autoEnabled || dryRun) {
+    const geocodable = decisions.filter((d) => d.reason === undefined);
+    for (let i = 0; i < geocodable.length; i += 5) {
+      const chunk = geocodable.slice(i, i + 5);
+      const results = await Promise.all(chunk.map((d) => resolveCoordsStrict(d.item.candidate.address)));
+      chunk.forEach((d, idx) => {
+        const r = results[idx];
+        if (r.ok) d.coords = { lat: r.lat, lng: r.lng };
+        else d.reason = r.reason;
+      });
+    }
+
+    let plannedPublish = 0;
+    for (const d of decisions) {
+      if (!d.coords) continue;
+      if (plannedPublish < MAX_AUTO_PUBLISH) {
+        d.publish = true;
+        plannedPublish++;
+      } else {
+        d.reason = `1회 자동 게시 상한(${MAX_AUTO_PUBLISH}건) 초과 → 사람 검수`;
+      }
+    }
+  }
+
+  // ⑫ 실제 반영 (dryRun이 아닌 경우)
+  let insertedCount = 0; // 승인 큐(Submission)에 들어간 건수
+  let autoPublishedCount = 0; // Popup으로 바로 게시된 건수
+  const autoPublishedNames: string[] = [];
+  let queueFullDropped = 0;
+
   if (!dryRun) {
-    for (const item of verifiedList) {
-      const { candidate, result, effectiveUrl } = item;
+    for (const d of decisions) {
+      const { candidate, result, effectiveUrl } = d.item;
+
+      if (autoEnabled && d.publish && d.coords) {
+        try {
+          const created = await publishAutoPopup({
+            candidate,
+            effectiveUrl,
+            verification: result,
+            lat: d.coords.lat,
+            lng: d.coords.lng,
+          });
+          autoPublishedCount++;
+          autoPublishedNames.push(created.name);
+          continue;
+        } catch (e: any) {
+          // 게시 실패(예: AutoPublication 테이블 미생성) 시 데이터 유실 없이 승인 큐로 폴백
+          console.error('자동 게시 실패, 승인 큐로 폴백:', e);
+          d.publish = false;
+          d.reason = `자동 게시 중 DB 오류: ${String(e?.message || e).slice(0, 120)}`;
+        }
+      }
+
+      if (autoEnabled && queueFull) {
+        queueFullDropped++;
+        dropped.push({
+          name: candidate.name,
+          sourceUrl: effectiveUrl,
+          reason: 'queue_full',
+          detail: `승인 큐가 가득 차 폐기 (대기 ${pendingAuto}건 ≥ ${MAX_PENDING_AUTO}). 사유: ${d.reason ?? '-'}`,
+        });
+        continue;
+      }
+
       await prisma.submission.create({
         data: {
           status: 'pending',
@@ -302,6 +387,7 @@ export async function runCollector(options: RunCollectorOptions = {}) {
               verification: result.level,
               detail: result.detail,
               collectedAt: new Date().toISOString(),
+              ...(autoEnabled && d.reason ? { queueReason: d.reason } : {}),
             },
           },
         },
@@ -310,7 +396,7 @@ export async function runCollector(options: RunCollectorOptions = {}) {
     }
   }
 
-  // ⑫ 요약 및 응답 반환
+  // ⑬ 요약 및 응답 반환
   const elapsedMs = Date.now() - startTime;
   const timeBudgetWarning = elapsedMs > 45000;
 
@@ -330,6 +416,13 @@ export async function runCollector(options: RunCollectorOptions = {}) {
     name_only: nameOnlyCount,
     unreadable: unreadableCount,
     inserted: dryRun ? 0 : insertedCount,
+    autoPublish: {
+      enabled: autoEnabled,
+      published: dryRun ? 0 : autoPublishedCount,
+      publishedNames: dryRun ? [] : autoPublishedNames,
+      queueFullDropped,
+      maxPerRun: MAX_AUTO_PUBLISH,
+    },
   };
 
   if (dryRun) {
@@ -349,6 +442,14 @@ export async function runCollector(options: RunCollectorOptions = {}) {
         finalUrl: c.effectiveUrl, // 최종
         verification: c.result.level,
         detail: c.result.detail,
+      })),
+      // 자동 게시가 켜졌다면(AUTO_PUBLISH=1) 어떻게 되는지 미리보기 (이 호출은 DB에 아무것도 쓰지 않음)
+      autoPublishPreview: decisions.map((d) => ({
+        name: d.item.candidate.name,
+        address: d.item.candidate.address,
+        decision: d.publish ? 'AUTO_PUBLISH' : 'QUEUE',
+        reason: d.reason ?? null,
+        coords: d.coords,
       })),
       dropped,
     };

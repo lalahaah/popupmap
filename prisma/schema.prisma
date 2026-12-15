@@ -30,6 +30,7 @@ model Popup {
   brand       Brand?     @relation(fields: [brandId], references: [id])
   reviews     Review[]
   events      PopupEvent[]
+  autoPublication AutoPublication?
 
   @@index([lat, lng])
   @@index([status])
@@ -76,6 +77,19 @@ model PopupEvent {
 
   @@index([popupId, type])
   @@index([createdAt])
+}
+
+// 수집기가 자동 게시한 팝업의 메타/검수 상태 (STEP M-2)
+// Popup 테이블 컬럼을 늘리지 않기 위해 별도 테이블로 분리 (마이그레이션 전 배포해도 공개 사이트는 영향 없음)
+// reviewedAt IS NULL → 관리자 사후검수 대기
+model AutoPublication {
+  popupId    String    @id
+  popup      Popup     @relation(fields: [popupId], references: [id], onDelete: Cascade)
+  meta       Json
+  reviewedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([reviewedAt])
 }
 
 enum Category {
