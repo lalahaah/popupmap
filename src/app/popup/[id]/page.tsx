@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { TrackView } from "@/components/analytics/TrackView";
 import { TrackedLink } from "@/components/analytics/TrackedLink";
-import { CategoryPlaceholder } from "@/components/ui/CategoryPlaceholder";
 
 interface PageProps {
   params: {
@@ -174,8 +173,8 @@ export default async function PopupPage({ params }: PageProps) {
           </div>
         )}
 
-        {/* Hero Image */}
-        <div className="relative w-full h-[260px] sm:h-[340px] bg-neutral-200 border-b-2 border-ink shrink-0 overflow-hidden">
+        {/* Hero Image — D-day 스텁이 아래로 걸쳐 나오므로 여기에 overflow-hidden 금지 (바깥 main 이 이미 클리핑) */}
+        <div className="relative w-full h-[260px] sm:h-[340px] bg-neutral-200 border-b-2 border-ink shrink-0">
           {popup.images && popup.images.length > 0 ? (
             <img
               src={popup.images[1] || popup.images[0]}
@@ -183,19 +182,19 @@ export default async function PopupPage({ params }: PageProps) {
               className={`w-full h-full object-cover ${isEnded ? "grayscale opacity-75" : ""}`}
             />
           ) : (
-            <CategoryPlaceholder category={popup.category} />
+            <div className="w-full h-full bg-gradient-to-br from-brandBlue to-brandRed" />
           )}
 
           {/* D-day Stub Badge */}
           <div
             className={`absolute -bottom-3.5 left-6 stub px-3.5 py-1.5 text-xs font-mono font-bold border-2 border-ink shadow-[2px_2px_0_theme(colors.ink)] ${
               isEnded
-                ? "bg-neutral-400 !text-white"
+                ? "bg-neutral-400 text-white"
                 : isNew
-                  ? "bg-brandRed !text-white"
+                  ? "bg-brandRed text-white"
                   : isClosingSoon
                     ? "bg-brandYellow text-ink"
-                    : "bg-paper text-ink"
+                    : ""
             }`}
           >
             {dDayText}

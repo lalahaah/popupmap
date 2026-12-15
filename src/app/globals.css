@@ -17,24 +17,32 @@ body {
   min-height: 100vh;
 }
 
-.card-border {
-  border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
-}
+/*
+ * .card-border / .stub 는 반드시 @layer components 안에 둔다.
+ * 레이어 밖에 선언하면 Tailwind 유틸리티(absolute, bg-*, text-*, shadow-*, border-*)보다
+ * 뒤에 위치해 유틸리티를 전부 덮어쓴다 (STEP N-1에서 수정한 D-day 스텁 깨짐의 원인).
+ * 레이어 안에서는 유틸리티가 항상 이기므로 기본값(검정 스텁 + 종이색 노치)만 여기서 정의한다.
+ */
+@layer components {
+  .card-border {
+    border: 2px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
 
-.stub {
-  position: relative;
-  background: var(--ink);
-  color: var(--paper);
-}
-.stub::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: -6px;
-  transform: translateY(-50%);
-  width: 12px;
-  height: 12px;
-  background: var(--paper);
-  border-radius: 50%;
+  .stub {
+    position: relative;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .stub::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -6px;
+    transform: translateY(-50%);
+    width: 12px;
+    height: 12px;
+    background: var(--paper);
+    border-radius: 50%;
+  }
 }

@@ -197,24 +197,29 @@ enum SubStatus { pending approved rejected }
       - 공개 API: `GET /api/popups` 응답에 `isSponsored`, `brand{name,isPartner}` 추가. 타입 `src/types/popup.ts` 확장.
       - 정렬(`src/lib/sort-popups.ts`, `MAX_SPONSORED_SLOTS=3`): `[스폰서(종료 아님, 최대 3) 상단 고정] → [나머지] → [종료(항상 맨 아래)]`. 각 그룹 안은 현재 정렬 기준(마감/신규/인기). 카테고리·검색 필터가 끝난 결과 안에서만 노출. 슬롯 밖 4번째 이후 스폰서는 일반 정렬에 섞이되 AD 표기·강조는 유지.
       - 표시광고: 스폰서 카드 "AD 광고" 칩, 핀 "AD" 마크, 상세 패널·`/popup/[id]` 페이지에 "광고 · 광고주로부터 대가를 받고 노출되는 팝업입니다." 한 줄 + "AD 광고" 칩. 종료된 스폰서도 AD 표기는 유지하되 강조(노란 핀·zIndex)는 제거(회색 규칙 우선).
-      - 핀: 스폰서(진행/예정)는 노란 배경(`brandYellow`) + 큰 크기 + 굵은 테두리 + AD 마크, CustomOverlay zIndex 하이라이트 50 > 스폰서 10 > 일반 1. 참고: `globals.css`의 `.stub`/`.card-border`가 Tailwind 유틸리티보다 뒤에 선언돼 일반 `bg-*`/`shadow-*`가 덮이므로 핀 배경은 `!bg-brandYellow`(important) 사용.
+      - 핀: 스폰서(진행/예정)는 노란 배경(`brandYellow`) + 큰 크기 + 굵은 테두리 + AD 마크, CustomOverlay zIndex 하이라이트 50 > 스폰서 10 > 일반 1. (당시에는 `.stub`/`.card-border`가 유틸리티를 덮어 `!bg-brandYellow`를 썼으나 STEP N-1에서 근본 해결되어 `!` 없이 `bg-brandYellow`.)
       - 카드: 스폰서 카드 `bg-brandYellow/10`, 파트너 브랜드는 "공식 파트너" 뱃지(스폰서 여부와 무관).
       - 관리자: `AdminPopupForm`에 "공식 파트너 브랜드" 체크박스(브랜드 입력 시에만 활성). `Brand.isPartner`는 브랜드 단위 값. 공통 헬퍼 `src/lib/brand.ts`(`resolveBrandId`): 신규 등록(`POST /api/popups`)·제보 승인은 해제(false)를 반영하지 않고 승격(true)만, 기존 팝업 수정(`PATCH`)은 브랜드명이 그대로일 때만 해제까지 반영(다른 브랜드로 바꿀 때 그 브랜드의 기존 파트너 상태를 지우지 않음). 관리자 목록에 "스폰서 AD"/"파트너" 뱃지.
       - **후속 과제(미구현)**: 스폰서 기간을 팝업 종료와 분리하려면 `Popup.sponsoredUntil`(DateTime?) 추가 + 만료 시 자동 해제(크론 또는 조회 시 판정). 스폰서가 3개를 넘으면 공정 로테이션(현재는 정렬 기준 상위 3개가 고정). 스폰서 노출/클릭 성과 리포트는 M-8과 연계.
-- [x] **STEP M-4.1** — 관리자 이미지 업로드 자동화: 업로드 1번 → 서버가 카드용(정사각 400px)·상세용(16:9, 최대 폭 1200px) WebP 자동 생성
-      - 신규: `src/lib/image-process.ts`(sharp 가공), `src/components/ImageUploadField.tsx`(단일 업로더 + 미리보기), `src/components/ui/CategoryPlaceholder.tsx`(카테고리 기본 이미지). 수정: `src/app/api/admin/upload/route.ts`, `src/components/AdminPopupForm.tsx`, `PopupCard.tsx`, `PopupDetail.tsx`, `src/app/popup/[id]/page.tsx`. 의존성 추가: `sharp`. **DB 스키마 변경 없음**(`images[0]`=카드, `images[1]`=상세 규칙 그대로 → 기존 데이터·소비 코드 무영향).
-      - 가공: 실제 포맷 검증(jpeg/png/webp, MIME·확장자 신뢰 안 함), EXIF 회전 보정, 메타데이터(GPS 등) 제거, `attention` 크롭(피사체 우선), **원본보다 키우지 않음**, 최소 200px·최대 약 4천만 화소·5MB 제한. 저장 파일명 확장자는 항상 `.webp`, 장기 캐시 헤더. 카드/상세 중 한쪽 저장이 실패하면 올라간 파일을 지워 고아 파일을 남기지 않음. 응답은 `{url(=cardUrl, 하위호환), cardUrl, detailUrl, card{...}, detail{...}}`.
-      - 큰 사진: Vercel 함수 요청 본문 한도(4.5MB)가 기존 서버 한도(5MB)보다 작아 휴대폰 원본이 413으로 막히므로, 브라우저에서 3.5MB 초과 또는 긴 변 2400px 초과 시에만 JPEG로 사전 축소 후 전송(서버 5MB 검증은 유지).
-      - 이미지 없는 팝업: 그라데이션 박스 대신 카테고리별 기본 이미지(디자인 토큰 배경 + 굵은 외곽선 SVG 아이콘). 카드·상세 패널·`/popup/[id]`에 적용.
-      - 일관성: `AdminPopupForm`을 쓰는 3곳(`/admin/new`, `/admin/popups` — 자동등록 검수 탭 포함, `/admin/submissions` 승인 큐) 모두 같은 업로더. 공개 제보 폼은 이미지 업로드 없음, 자동 수집기(`collector/publish.ts`)는 `images: []` 유지.
-      - 직접 URL 입력은 "고급" 접이식으로 유지(기존에 별도 이미지를 쓰던 팝업 호환).
-      - **출처 이미지(og:image 등) 자동 게시 금지(저작권)** — 현재 어떤 경로도 출처 페이지 이미지를 가져오지 않음.
-      - **제안(미구현, 승인 후 진행)**: 관리자 폼에 "출처 페이지에서 이미지 후보 보기" 버튼 → 서버가 `sourceUrl`의 `og:image` 등 **URL만** 추출(SSRF 방지: 사설 IP·내부 호스트 차단, 크기/타임아웃 제한) → 관리자 화면에 미리보기 썸네일로만 표시(핫링크, 저장 안 함) → 관리자가 "이 이미지 사용"을 클릭하고 사용 허락 확인 체크박스를 누를 때만 기존 업로드 파이프라인으로 가공·저장. 자동 수집(M-2)에는 연결하지 않음. 법적으로는 출처 이미지를 우리 서버에 저장하는 순간 복제에 해당하므로 브랜드 공식 보도자료/제공 이미지 위주로 쓰는 운영 원칙 필요.
+- [~] **STEP M-4.1** — **철회(사용자 결정, STEP N-2)**: 관리자 이미지 자동 가공(sharp)·카테고리 기본 이미지·출처 이미지 후보 보기 제안 모두 폐기. 이미지는 사용자가 저작권 없는 이미지를 고르거나 AI로 생성해 직접 업로드(이전 방식: 원본 저장 + URL 입력). 이미지 자동화는 요청 없이 제안/구현하지 않는다.
 - [ ] **STEP M-5** — `/for-brands`: 팝업 등록·노출·운영 대행 문의 폼 (라운드미디어 리드 수집, `BrandInquiry` 모델)
 - [ ] **STEP M-6** — SEO: 서버 렌더링 랜딩(`/area/[slug]`, `/this-week`, `/closing-soon`), Event JSON-LD, sitemap 정리(종료 팝업 우선순위 하향)
 - [ ] **STEP M-7** — 안정화: 메모리 rate limit → 서버리스 안전한 방식(Vercel Firewall/BotID 또는 DB 기반), `status.ts` KST 기준 통일, `GET /api/popups` bbox 쿼리+캐시 헤더, 수집 크론 `maxDuration` 조정
 - [ ] **STEP M-8** — 브랜드 성과 리포트: 팝업별 조회/클릭/공유 집계를 브랜드에 제공 (유료 노출 전환용)
 
+### STEP N — 안정화 · 버그 수정
+
+- [x] **STEP N-1** — D-day 스텁 캐스케이드 수정 (디자인 시그니처 "티켓 스텁 배지" 복구)
+      - 증상: 상세 패널·`/popup/[id]`의 D-day 스텁이 전체 폭 검정 막대. NEW 빨강·종료 회색·하이라이트(카드 테두리·핀 배경) 색이 무시됨.
+      - 원인: `src/app/globals.css`의 `.stub`(position/background/color), `.stub::after`, `.card-border`(border/box-shadow)가 `@layer` 없이 선언 → 생성 CSS에서 Tailwind 유틸리티 **뒤**에 놓여 동일 특이도에서 항상 이김.
+      - 해결: 세 선택자를 `@layer components`로 이동. 레이어 안에서는 유틸리티가 항상 이기므로 기본값(검정 배경·종이색 노치)만 정의. **규칙: 커스텀 클래스는 `@layer components`/`utilities` 안에 둔다.**
+      - 사용처 점검(계산된 스타일 전/후 비교 + 스크린샷): PopupDetail, `/popup/[id]`, PopupCard, PopupPin, Sidebar(`D+0`), MobileSheet("오늘 N곳 NEW") — Sidebar/MobileSheet는 유틸리티 없이 기본값만 써서 전/후 동일.
+      - 의도 대비 확인: NEW=빨강(F), 하이라이트=카드 빨간 테두리·핀 빨강(J-3), 종료=회색 스텁·핀(K-1), 스폰서 핀 노랑 유지(M-4). 기본 스텁은 와이어프레임대로 검정(`PopupPin`의 `bg-paper text-ink`는 지금까지 한 번도 적용된 적 없는 값이라 제거, `/popup/[id]` 기본도 검정).
+      - 부수 수정: `/popup/[id]` 히어로 `overflow-hidden` 제거(스텁이 `-bottom-3.5`로 걸쳐 나오는데 잘림, 이전엔 막대에 가려 안 보였음). 스폰서 핀 `!bg-brandYellow`/`!text-ink` 및 불필요한 `!text-white` → 일반 유틸리티.
+      - 수정 파일: `src/app/globals.css`, `src/components/map/PopupPin.tsx`, `src/components/list/PopupCard.tsx`, `src/components/detail/PopupDetail.tsx`, `src/app/popup/[id]/page.tsx`. DB 스키마 변경 없음 → 배포 시 마이그레이션 불필요.
+      - 미검증: 실제 카카오맵 SDK/실기기 렌더링(가짜 SDK로 대체), 모바일 바텀시트에서의 시각 확인(계산된 스타일로만 확인).
+
+- [x] **STEP N-2** — STEP M-4.1 되돌림(`git revert 63dfdde`). 삭제: `src/lib/image-process.ts`, `src/components/ImageUploadField.tsx`, `src/components/ui/CategoryPlaceholder.tsx`, 의존성 `sharp`. 복원: `/api/admin/upload`(원본 저장), `AdminPopupForm` 이미지 입력(파일 선택 + URL), 카드/상세/`/popup/[id]`의 이미지 없을 때 그라데이션 박스. 유지: STEP M-4(스폰서)·STEP N-1(스텁 수정)은 그대로. DB 스키마 변경 없음.
 각 STEP 완료 시 git commit 포함해서 다음 STEP으로. STEP 단위를 벗어나는 범위 확장(회원가입, 결제, 좋아요 등)은 이 문서에 없으므로 실행하지 않음 — 필요하면 plan.md에 먼저 추가 후 진행.
 
 ---
