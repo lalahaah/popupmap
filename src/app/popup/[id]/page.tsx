@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -6,6 +7,24 @@ import { TrackView } from "@/components/analytics/TrackView";
 import { TrackedLink } from "@/components/analytics/TrackedLink";
 import { buildEventJsonLd, serializeJsonLd } from "@/lib/json-ld";
 
+// 5분마다 재생성(ISR) — 같은 팝업 페이지를 CDN이 캐시해 DB 조회를 줄인다 (STEP M-7).
+// 조회수 집계는 브라우저에서 보내는 이벤트(TrackView)라 캐시와 무관하게 정상 기록된다.
+export const revalidate = 300;
+
+// 비어 있어도 이 함수가 있어야 동적 경로가 ISR(CDN 캐시) 대상이 된다. 팝업은 처음 요청될 때 만들어져 캐시된다.
+export function generateStaticParams() {
+  return [];
+}
+
+// generateMetadata와 페이지가 한 번의 조회를 공유한다.
+// DB 오류는 일부러 삼키지 않는다: 오류를 "없는 팝업(404)"으로 바꾸면 그 404가 캐시되어 정상 페이지를 덮어쓴다.
+const getPopup = cache((id: string) =>
+  prisma.popup.findUnique({
+    where: { id },
+    include: { brand: true },
+  }),
+);
+
 interface PageProps {
   params: {
     id: string;
@@ -13,14 +32,7 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  let popup = null;
-  try {
-    popup = await prisma.popup.findUnique({
-      where: { id: params.id },
-    });
-  } catch (error) {
-    console.error("Failed to fetch popup metadata:", error);
-  }
+  const popup = await getPopup(params.id);
 
   if (!popup) {
     return {
@@ -58,15 +70,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function PopupPage({ params }: PageProps) {
-  let popup = null;
-  try {
-    popup = await prisma.popup.findUnique({
-      where: { id: params.id },
-      include: { brand: true },
-    });
-  } catch (error) {
-    console.error("Failed to fetch popup detail:", error);
-  }
+  const popup = await getPopup(params.id);
 
   if (!popup) {
     notFound();

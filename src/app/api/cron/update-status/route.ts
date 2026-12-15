@@ -8,11 +8,11 @@ export async function GET(req: Request) {
   try {
     const authHeader = req.headers.get('authorization');
     
-    // Verify the authorization header against CRON_SECRET
-    // The format is usually "Bearer <secret>"
+    // Vercel Cron은 "Authorization: Bearer <CRON_SECRET>"을 보낸다.
+    // CRON_SECRET이 비어 있으면 누구나 통과하지 않도록 반드시 설정을 요구한다 (STEP M-7)
     const token = authHeader?.replace('Bearer ', '');
-    
-    if (token !== process.env.CRON_SECRET) {
+
+    if (!process.env.CRON_SECRET || token !== process.env.CRON_SECRET) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

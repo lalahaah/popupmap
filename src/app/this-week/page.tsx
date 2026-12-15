@@ -3,8 +3,8 @@ import { SeoPageShell, PopupSection, EmptyNotice } from '@/components/seo/SeoPag
 import { PopupLinkCard } from '@/components/seo/PopupLinkCard';
 import { fetchLivePopups, selectThisWeek } from '@/lib/seo-popups';
 
-// 항상 최신 날짜 기준으로 계산 (캐시 헤더 최적화는 STEP M-7)
-export const dynamic = 'force-dynamic';
+// 5분마다 재생성(ISR) — 요청마다 DB를 읽지 않고 CDN이 캐시한다 (STEP M-7). "오늘" 기준(KST)은 최대 5분 늦게 반영된다.
+export const revalidate = 300;
 
 async function load() {
   return selectThisWeek(await fetchLivePopups());

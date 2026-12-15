@@ -27,7 +27,41 @@ export interface SeoPopup {
  */
 async function queryLivePopups(): Promise<SeoPopup[]> {
   const today = todayKst();
-  const rows = await prisma.popup.findMany({
+  const rows = await findLiveRows(today);
+  return rows.map(r => ({
+    id: r.id,
+    name: r.name,
+    category: r.category,
+    address: r.address,
+    lat: r.lat,
+    lng: r.lng,
+    startDate: r.startDate,
+    endDate: r.endDate,
+    images: r.images,
+    isSponsored: r.isSponsored,
+    brandName: r.brand?.name ?? null,
+  }));
+}
+
+/**
+ * 랜딩 페이지는 ISR이라 빌드 때도 한 번 미리 렌더링된다. 빌드 환경에서 DB에 닿지 못하면(예: DB 환경변수가 없는 미리보기 빌드)
+ * 빌드 전체가 실패하지 않도록 "빈 목록"으로 대체한다. 이 결과는 revalidate(5분) 뒤 첫 요청에서 실제 데이터로 다시 만들어진다.
+ * 런타임(요청·재생성) 오류는 그대로 던져서, 재생성이 실패하면 이전에 캐시된 정상 페이지가 유지되게 한다.
+ */
+async function findLiveRows(today: Date) {
+  try {
+    return await queryRows(today);
+  } catch (error) {
+    if (process.env.NEXT_PHASE === 'phase-production-build') {
+      console.warn('[seo-popups] 빌드 중 DB 조회 실패 — 빈 목록으로 대체합니다:', (error as Error)?.message);
+      return [];
+    }
+    throw error;
+  }
+}
+
+function queryRows(today: Date) {
+  return prisma.popup.findMany({
     where: {
       status: { not: 'ended' },
       OR: [{ endDate: null }, { endDate: { gte: today } }],
@@ -46,20 +80,6 @@ async function queryLivePopups(): Promise<SeoPopup[]> {
       brand: { select: { name: true } },
     },
   });
-
-  return rows.map(r => ({
-    id: r.id,
-    name: r.name,
-    category: r.category,
-    address: r.address,
-    lat: r.lat,
-    lng: r.lng,
-    startDate: r.startDate,
-    endDate: r.endDate,
-    images: r.images,
-    isSponsored: r.isSponsored,
-    brandName: r.brand?.name ?? null,
-  }));
 }
 
 /** 같은 요청 안에서 generateMetadata와 페이지가 조회 결과를 공유한다 */

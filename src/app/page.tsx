@@ -39,7 +39,7 @@ export default function Home() {
       const q = debouncedSearchQuery.trim();
       let url = q 
         ? `/api/popups?q=${encodeURIComponent(q)}` 
-        : `/api/popups?lat=${mapCenter.lat}&lng=${mapCenter.lng}&radius=${radius}`;
+        : `/api/popups?lat=${mapCenter.lat.toFixed(3)}&lng=${mapCenter.lng.toFixed(3)}&radius=${radius}`; // 좌표는 소수 3자리(약 100m)로 맞춰 CDN 캐시 적중률을 높인다
       if (category) {
         url += `&category=${category}`;
       }
