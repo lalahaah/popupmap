@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { TrackView } from "@/components/analytics/TrackView";
 import { TrackedLink } from "@/components/analytics/TrackedLink";
+import { CategoryPlaceholder } from "@/components/ui/CategoryPlaceholder";
 
 interface PageProps {
   params: {
@@ -182,7 +183,7 @@ export default async function PopupPage({ params }: PageProps) {
               className={`w-full h-full object-cover ${isEnded ? "grayscale opacity-75" : ""}`}
             />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-brandBlue to-brandRed" />
+            <CategoryPlaceholder category={popup.category} />
           )}
 
           {/* D-day Stub Badge */}
