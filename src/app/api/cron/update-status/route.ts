@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { calculatePopupStatus } from '@/lib/status';
+import { revalidatePublicPopupPages } from '@/lib/revalidate-public';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,7 @@ export async function GET(req: Request) {
 
     let checked = popups.length;
     let updated = 0;
+    const changedIds: string[] = [];
 
     for (const popup of popups) {
       const newStatus = calculatePopupStatus(popup.startDate, popup.endDate);
@@ -37,7 +39,12 @@ export async function GET(req: Request) {
           data: { status: newStatus }
         });
         updated++;
+        changedIds.push(popup.id);
       }
+    }
+
+    if (updated > 0) {
+      revalidatePublicPopupPages(changedIds);
     }
 
     return NextResponse.json({ checked, updated });

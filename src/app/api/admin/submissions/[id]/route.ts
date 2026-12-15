@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { calculatePopupStatus } from '@/lib/status';
+import { revalidatePublicPopupPages } from '@/lib/revalidate-public';
 import { geocode } from '@/lib/geocode';
 import { resolveBrandId } from '@/lib/brand';
 
@@ -103,6 +104,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       data: { status: 'approved' },
     });
 
+    revalidatePublicPopupPages(popup.id);
     return NextResponse.json({ status: 'approved', popup });
 
   } catch (error) {

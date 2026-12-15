@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { calculatePopupStatus } from '@/lib/status';
+import { revalidatePublicPopupPages } from '@/lib/revalidate-public';
 import { geocode } from '@/lib/geocode';
 import { resolveBrandId } from '@/lib/brand';
 
@@ -100,6 +101,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       console.error('AutoPublication review mark failed (migration 적용 여부 확인):', e);
     }
 
+    revalidatePublicPopupPages(params.id);
     return NextResponse.json(updatedPopup);
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -154,6 +156,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
           }),
           prisma.popup.delete({ where: { id: params.id } }),
         ]);
+        revalidatePublicPopupPages(params.id);
         return NextResponse.json({ success: true, tombstone: true });
       }
     }
@@ -162,6 +165,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
       where: { id: params.id },
     });
 
+    revalidatePublicPopupPages(params.id);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('DELETE /api/admin/popups/[id] error:', error);

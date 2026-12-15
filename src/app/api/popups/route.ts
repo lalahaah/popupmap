@@ -5,6 +5,7 @@ import { z } from "zod";
 import { calculatePopupStatus } from "@/lib/status";
 import { geocode } from "@/lib/geocode";
 import { resolveBrandId } from "@/lib/brand";
+import { revalidatePublicPopupPages } from "@/lib/revalidate-public";
 
 export const dynamic = 'force-dynamic';
 
@@ -72,6 +73,7 @@ export async function POST(req: Request) {
       }
     });
 
+    revalidatePublicPopupPages(popup.id);
     return NextResponse.json(popup, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -80,6 +82,33 @@ export async function POST(req: Request) {
     console.error("POST /api/popups error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
+}
+
+const MAX_RADIUS_KM = 200;
+
+/**
+ * 중심점·반경(km)을 감싸는 위경도 사각형. 원 안의 모든 점은 이 사각형 안에 있으므로 (정확한 거리 계산과 합치면) 결과가 같다.
+ * 극지방 근처나 경도가 ±180을 넘는 경우는 경도 범위를 생략해 안전하게 전체를 후보로 둔다.
+ */
+function boundingBox(lat: number, lng: number, radiusKm: number) {
+  const EARTH_RADIUS_KM = 6371; // getDistance와 같은 지구 반지름 (달라지면 사각형이 원보다 작아질 수 있다)
+  const toDeg = 180 / Math.PI;
+  const angular = radiusKm / EARTH_RADIUS_KM; // 라디안
+  const dLat = angular * toDeg;
+  // 구면에서 원이 차지하는 경도 폭: asin(sin(d) / cos(lat)). 극을 포함할 만큼 크면 경도 제한을 두지 않는다.
+  const ratio = Math.sin(angular) / Math.cos(lat * (Math.PI / 180));
+  const dLng = Math.abs(ratio) < 1 ? Math.asin(ratio) * toDeg : null;
+  const lngMin = dLng === null ? null : lng - dLng;
+  const lngMax = dLng === null ? null : lng + dLng;
+  const wraps = lngMin !== null && lngMax !== null && (lngMin < -180 || lngMax > 180);
+  // 부동소수점 오차 대비 아주 작은 여유(약 1m)
+  const eps = 1e-5;
+  return {
+    latMin: lat - dLat - eps,
+    latMax: lat + dLat + eps,
+    lngMin: wraps || lngMin === null ? null : lngMin - eps,
+    lngMax: wraps || lngMax === null ? null : lngMax + eps,
+  };
 }
 
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
@@ -108,7 +137,26 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Missing lat or lng parameters" }, { status: 400 });
   }
 
+  // 반경 검색이면 좌표·반경을 먼저 검증하고, DB에서 사각형(bbox)으로 1차 거른 뒤 정확한 거리로 2차 거른다 (STEP M-7).
+  let center: { lat: number; lng: number; radius: number } | null = null;
+  if (!q) {
+    const lat = parseFloat(latStr!);
+    const lng = parseFloat(lngStr!);
+    const radius = parseFloat(radiusStr);
+    if (isNaN(lat) || isNaN(lng) || isNaN(radius) || radius <= 0 || radius > MAX_RADIUS_KM) {
+      return NextResponse.json({ error: "Invalid lat, lng or radius parameters" }, { status: 400 });
+    }
+    center = { lat, lng, radius };
+  }
+
   const where: any = {};
+  if (center) {
+    const box = boundingBox(center.lat, center.lng, center.radius);
+    where.lat = { gte: box.latMin, lte: box.latMax };
+    if (box.lngMin !== null && box.lngMax !== null) {
+      where.lng = { gte: box.lngMin, lte: box.lngMax };
+    }
+  }
   if (category) {
     where.category = category;
   }
@@ -129,8 +177,8 @@ export async function GET(req: Request) {
   }
 
   try {
-    // 향후 데이터가 많아지면 PostGIS 확장으로 쿼리 레벨에서 반경 검색을 처리할 예정입니다.
-    // 현재는 데이터가 적어 애플리케이션 레벨에서 필터링합니다.
+    // bbox는 [lat, lng] 인덱스로 후보만 읽어오는 1차 필터, 정확한 원형 반경은 아래에서 Haversine으로 확인한다.
+    // 데이터가 훨씬 많아지면 PostGIS로 옮긴다.
     const allPopups = await prisma.popup.findMany({
       where,
       select: {
@@ -154,19 +202,9 @@ export async function GET(req: Request) {
 
     let popups = allPopups;
 
-    if (!q) {
-      const lat = parseFloat(latStr!);
-      const lng = parseFloat(lngStr!);
-      const radius = parseFloat(radiusStr);
-
-      if (isNaN(lat) || isNaN(lng) || isNaN(radius)) {
-        return NextResponse.json({ error: "Invalid lat, lng or radius parameters" }, { status: 400 });
-      }
-
-      popups = allPopups.filter(popup => {
-        const distance = getDistance(lat, lng, popup.lat, popup.lng);
-        return distance <= radius;
-      });
+    if (center) {
+      const c = center;
+      popups = allPopups.filter(popup => getDistance(c.lat, c.lng, popup.lat, popup.lng) <= c.radius);
     }
 
     // 공개 목록은 CDN에 짧게 캐시한다 (STEP M-7). 같은 주소(좌표·필터)로 몰려도 DB는 1분에 한 번만 조회.
