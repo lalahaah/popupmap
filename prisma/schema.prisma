@@ -92,6 +92,30 @@ model AutoPublication {
   @@index([reviewedAt])
 }
 
+// 브랜드 광고/제휴 문의 리드 (STEP M-5)
+// 개인정보(이메일/연락처) 포함 → 공개 API 노출 금지, 관리자 화면에서만 조회. IP/UA는 저장하지 않음.
+// status: 'new' | 'contacted' | 'closed' (검증은 API zod) — enum 대신 String으로 확장 용이하게
+// interests: 'sponsor' | 'partner' | 'operation' | 'etc'
+// Popup 테이블은 건드리지 않아 마이그레이션 전 배포해도 공개 사이트는 영향 없음
+model BrandInquiry {
+  id            String   @id @default(uuid())
+  brandName     String
+  contactName   String
+  contactEmail  String
+  contactPhone  String?
+  interests     String[]
+  desiredArea   String?
+  desiredPeriod String?
+  message       String?
+  consentAt     DateTime
+  status        String   @default("new")
+  adminMemo     String?
+  createdAt     DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([contactEmail, createdAt])
+}
+
 enum Category {
   FASHION
   BEAUTY
