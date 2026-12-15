@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AdminPopupForm, { PopupFormData } from '@/components/AdminPopupForm';
 
@@ -14,13 +14,19 @@ const CATEGORIES = [
   { id: 'ETC', label: '기타' },
 ];
 
-export default function PopupsClient({ initialPopups }: { initialPopups: any[] }) {
+export default function PopupsClient({ initialPopups, initialEditingId = null }: { initialPopups: any[]; initialEditingId?: string | null }) {
   const [popups, setPopups] = useState(initialPopups);
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [loading, setLoading] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(initialEditingId);
   const [expandedReviewId, setExpandedReviewId] = useState<string | null>(null);
   const [view, setView] = useState<'all' | 'review'>('all');
+
+  // 재검증 알림(STEP M-3)에서 ?edit=ID 로 들어오면 해당 팝업 수정창으로 스크롤
+  useEffect(() => {
+    if (!initialEditingId) return;
+    document.getElementById(`popup-${initialEditingId}`)?.scrollIntoView({ block: 'start' });
+  }, [initialEditingId]);
 
   // 자동 게시되었고 아직 관리자가 검수하지 않은 팝업 (STEP M-2 사후검수)
   const isPendingReview = (p: any) => !!p.autoPublication && !p.autoPublication.reviewedAt;
@@ -214,7 +220,7 @@ export default function PopupsClient({ initialPopups }: { initialPopups: any[] }
           </div>
         ) : (
           displayedPopups.map(popup => (
-            <div key={popup.id} className="bg-white border-2 border-ink shadow-[4px_4px_0_theme(colors.ink)]">
+            <div key={popup.id} id={`popup-${popup.id}`} className="bg-white border-2 border-ink shadow-[4px_4px_0_theme(colors.ink)] scroll-mt-4">
               <div className="p-4 flex items-center justify-between border-b-2 border-ink">
                 <div>
                   <div className="flex items-center gap-2 mb-1">

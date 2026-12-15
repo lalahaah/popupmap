@@ -12,6 +12,8 @@ export interface VerificationResult {
   level: VerificationLevel;
   detail: string;
   finalUrl?: string;
+  // 페이지를 가져오지 못했을 때의 HTTP 상태 (STEP M-3 재검증에서 404/410 구분용)
+  httpStatus?: number;
   // 이름·일정이 확인된 경우에만 채워짐: 출처 본문에 주소(도로명+번호 또는 장소명)가 실제로 있는지
   address?: AddressCheck;
 }
@@ -250,15 +252,31 @@ export function checkAddressInBody(address: string, normalizedBody: string): Add
   };
 }
 
-export async function verifyCandidate(candidate: RawCandidate): Promise<VerificationResult> {
+/** 출처 페이지를 가져와 본문 텍스트까지 추출한 결과 */
+export interface FetchedPage {
+  bodyText: string;
+  normalizedBody: string;
+  finalUrl?: string;
+  httpStatus?: number;
+}
+
+export type FetchPageResult =
+  | { ok: true; page: FetchedPage }
+  | { ok: false; result: VerificationResult };
+
+/**
+ * 출처 URL을 안전하게(SSRF 방어) 가져와 본문 텍스트를 추출한다.
+ * STEP M-3에서 재검증도 같은 로직을 쓰도록 verifyCandidate에서 분리했다. (동작은 동일)
+ */
+export async function fetchPageText(sourceUrl: string): Promise<FetchPageResult> {
   // 1. SSRF 1차 검사
-  const initialCheck = isSafeUrl(candidate.sourceUrl);
+  const initialCheck = isSafeUrl(sourceUrl);
   if (!initialCheck.safe) {
-    return {
+    return { ok: false, result: {
       level: 'unreadable',
       detail: `SSRF 차단: ${initialCheck.reason}`,
       finalUrl: undefined,
-    };
+    } };
   }
 
   let htmlText = '';
@@ -269,7 +287,7 @@ export async function verifyCandidate(candidate: RawCandidate): Promise<Verifica
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
-    const res = await fetch(candidate.sourceUrl, {
+    const res = await fetch(sourceUrl, {
       signal: controller.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; PopupMapBot/1.0; +https://www.popupmap.app)',
@@ -286,29 +304,30 @@ export async function verifyCandidate(candidate: RawCandidate): Promise<Verifica
       // 2. 리다이렉트 후 최종 URL(res.url)에 대해 SSRF 2차 검사
       const redirectCheck = isSafeUrl(res.url);
       if (!redirectCheck.safe) {
-        return {
+        return { ok: false, result: {
           level: 'unreadable',
           detail: `리다이렉트 SSRF 차단 (HTTP ${res.status}): ${redirectCheck.reason}`,
           finalUrl,
-        };
+        } };
       }
     }
 
     if (!res.ok) {
-      return {
+      return { ok: false, result: {
         level: 'unreadable',
         detail: `HTTP 상태 코드 에러: ${res.status}`,
         finalUrl,
-      };
+        httpStatus: res.status,
+      } };
     }
 
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.toLowerCase().includes('text/html')) {
-      return {
+      return { ok: false, result: {
         level: 'unreadable',
         detail: `비HTML 응답 (HTTP ${res.status}): ${contentType}`,
         finalUrl,
-      };
+      } };
     }
 
     // 최대 MAX_HTML_BYTES까지만 본문 읽기
@@ -343,24 +362,31 @@ export async function verifyCandidate(candidate: RawCandidate): Promise<Verifica
       htmlText = rawText.slice(0, MAX_HTML_BYTES);
     }
   } catch (error: any) {
-    return {
+    return { ok: false, result: {
       level: 'unreadable',
       detail: `페이지 가져오기 실패: ${error?.message || '네트워크 오류'}`,
       finalUrl: undefined,
-    };
+    } };
   }
 
   // 3. HTML 정리 및 본문 텍스트 추출
   const bodyText = cleanHtml(htmlText);
   if (bodyText.length < 300) {
-    return {
+    return { ok: false, result: {
       level: 'unreadable',
       detail: `본문 텍스트 길이 부족 (${bodyText.length}자 < 300자, HTTP ${httpStatus ?? 200})`,
       finalUrl,
-    };
+    } };
   }
 
   const normalizedBody = normalizeText(bodyText);
+
+  return { ok: true, page: { bodyText, normalizedBody, finalUrl, httpStatus } };
+}
+
+/** 가져온 본문이 후보(이름·일정·주소)와 일치하는지 판정한다. */
+export function judgeCandidate(candidate: RawCandidate, page: FetchedPage): VerificationResult {
+  const { bodyText, normalizedBody, finalUrl, httpStatus } = page;
 
   // 4. 이름 일치 판정
   const rawTokens = candidate.name.split(/[ \t\nx×:\-·]+/i);
@@ -444,4 +470,10 @@ export async function verifyCandidate(candidate: RawCandidate): Promise<Verifica
     detail: `이름 확인됨, 일정 표기 미확인 (본문 ${bodyText.length}자, HTTP ${httpStatus ?? 200})`,
     finalUrl,
   };
+}
+
+export async function verifyCandidate(candidate: RawCandidate): Promise<VerificationResult> {
+  const fetched = await fetchPageText(candidate.sourceUrl);
+  if (!fetched.ok) return fetched.result;
+  return judgeCandidate(candidate, fetched.page);
 }
