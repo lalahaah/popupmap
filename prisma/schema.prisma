@@ -32,6 +32,7 @@ model Popup {
   events      PopupEvent[]
   autoPublication AutoPublication?
   recheck     PopupRecheck?
+  reportLinks ReportLink[]
 
   @@index([lat, lng])
   @@index([status])
@@ -116,6 +117,23 @@ model PopupRecheck {
 
   @@index([needsReview])
   @@index([checkedAt])
+}
+
+// 브랜드에 공유하는 팝업 성과 리포트 링크 (STEP M-8)
+// token: 추측 불가능한 무작위 값. 이 값을 아는 사람만 /report/[token]을 볼 수 있다 (로그인 없음).
+// revokedAt이 있으면 폐기된 링크 → 404. openCount/lastOpenedAt은 "브랜드가 열어봤는지" 참고용(봇·관리자 제외, IP 미저장).
+// Popup 테이블은 건드리지 않아 마이그레이션 전 배포해도 공개 사이트는 영향 없음
+model ReportLink {
+  id           String    @id @default(uuid())
+  token        String    @unique
+  popupId      String
+  popup        Popup     @relation(fields: [popupId], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now())
+  revokedAt    DateTime?
+  openCount    Int       @default(0)
+  lastOpenedAt DateTime?
+
+  @@index([popupId])
 }
 
 // 브랜드 광고/제휴 문의 리드 (STEP M-5)

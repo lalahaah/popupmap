@@ -12,6 +12,7 @@ export default function AdminNav({ reviewCount = 0, inquiryCount = 0, recheckCou
     { href: '/admin/rechecks', label: '재검증 (Rechecks)' },
     { href: '/admin/inquiries', label: '브랜드 문의 (Inquiries)' },
     { href: '/admin/stats', label: '통계 (Stats)' },
+    { href: '/admin/reports', label: '브랜드 리포트 (Reports)' },
   ];
 
   return (

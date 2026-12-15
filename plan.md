@@ -223,7 +223,12 @@ enum SubStatus { pending approved rejected }
       - JSON-LD: 팝업 이름·설명은 누구나 제보 가능한 값 → `serializeJsonLd`가 `<`/U+2028/2029 이스케이프. 장소명은 별도 필드가 없어 주소 사용.
       - **후속(미구현)**: 랜딩·sitemap 캐시 헤더(M-7), 지역 소개 문구 보강(현재 한 줄 blurb — 콘텐츠가 얇으면 순위에 불리), 상세 페이지 `/popup/[id]` 내부 링크(같은 지역·관련 팝업), Search Console 색인 현황 점검 후 지역/문구 조정
 - [ ] **STEP M-7** — 안정화: 메모리 rate limit → 서버리스 안전한 방식(Vercel Firewall/BotID 또는 DB 기반), `status.ts` KST 기준 통일, `GET /api/popups` bbox 쿼리+캐시 헤더, 수집 크론 `maxDuration` 조정
-- [ ] **STEP M-8** — 브랜드 성과 리포트: 팝업별 조회/클릭/공유 집계를 브랜드에 제공 (유료 노출 전환용)
+- [x] **STEP M-8** — 브랜드 성과 리포트 (완료): 팝업별 조회/원문클릭/공유 집계를 브랜드에 읽기 전용 링크로 제공 (유료 노출 전환용)
+      - 관리자 `/admin/reports`에서 팝업을 골라 링크 생성·복사·폐기·기록 삭제. 링크는 `/report/[token]` (토큰 24바이트 무작위 base64url 32자, 로그인 불필요, 아는 사람만 열람).
+      - 리포트: 상세 조회·원문 클릭·공유·원문 클릭률, 일별(KST) 막대+표, AD 노출 여부, 집계 기준 문구, 인쇄/PDF 저장. 건수만 표시(개인정보·다른 팝업·관리자 정보 없음).
+      - 보안/운영: `noindex`·`no-referrer`·no-store, robots `/report` 차단, 잘못된 형식/폐기/없는 토큰은 모두 404. 열람 횟수(`openCount`/`lastOpenedAt`)는 봇·관리자 제외, IP 미저장.
+      - 신규 테이블 `ReportLink`(RLS ON). 마이그레이션 `20261217000000_add_report_link` — 미실행 시 관리자 화면은 안내 문구, 공개 사이트는 정상.
+      - **한계/후속**: 목록·지도 노출수(impression) 미집계(조회=상세 열람), 스폰서 기간(`sponsoredUntil`) 미추적이라 "광고 기간 성과"를 따로 자르지 못함, 사이트 평균 대비 비교·CSV·만료일·브랜드별 묶음 리포트는 미구현.
 
 ### STEP N — 안정화 · 버그 수정
 
