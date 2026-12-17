@@ -68,6 +68,14 @@ export default function AdminPopupForm({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // Vercel 함수 요청 본문 한도(4.5MB)보다 안쪽으로 미리 차단 (초과 시 서버가 JSON이 아닌 응답을 돌려줌)
+    const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      alert(`이미지가 너무 큽니다 (${(file.size / 1024 / 1024).toFixed(1)}MB). 4MB 이하로 줄여서 올려주세요. (JPG/WebP 권장)`);
+      e.target.value = '';
+      return;
+    }
+
     if (fieldName === 'cardImage') setUploadingCard(true);
     else setUploadingDetail(true);
 
@@ -79,11 +87,24 @@ export default function AdminPopupForm({
         method: 'POST',
         body: uploadForm,
       });
-      const data = await res.json();
-      
-      if (!res.ok) throw new Error(data.error || 'Upload failed');
-      
-      setFormData(prev => ({ ...prev, [fieldName]: data.url }));
+      // JSON이 아닌 응답(413/로그인 리다이렉트 등)도 읽을 수 있게 text로 받아 파싱
+      const text = await res.text();
+      let data: { url?: string; error?: string } | null = null;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = null;
+      }
+
+      if (!res.ok || !data?.url) {
+        if (data?.error) throw new Error(data.error);
+        if (res.status === 413) throw new Error('이미지가 너무 큽니다. 4MB 이하로 줄여서 올려주세요.');
+        if (res.status === 401 || res.redirected) throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+        throw new Error(`업로드 실패 (HTTP ${res.status})`);
+      }
+
+      const uploadedUrl = data.url;
+      setFormData(prev => ({ ...prev, [fieldName]: uploadedUrl }));
     } catch (err: any) {
       alert(err.message);
     } finally {
