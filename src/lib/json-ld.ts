@@ -17,7 +17,8 @@ interface EventSource {
 
 const SITE = 'https://www.popupmap.app';
 
-export function buildEventJsonLd(popup: EventSource) {
+/** 영문판(STEP M-10)은 이름·설명·주소를 번역본으로 바꿔 넘기고, urlPrefix='/en'·inLanguage='en'을 준다 */
+export function buildEventJsonLd(popup: EventSource, opts: { urlPrefix?: string; inLanguage?: string } = {}) {
   const images = popup.images.filter(src => /^https?:\/\//.test(src));
 
   return {
@@ -42,7 +43,8 @@ export function buildEventJsonLd(popup: EventSource) {
     },
     ...(images.length > 0 ? { image: images } : {}),
     ...(popup.brand?.name ? { organizer: { '@type': 'Organization', name: popup.brand.name } } : {}),
-    url: `${SITE}/popup/${popup.id}`,
+    url: `${SITE}${opts.urlPrefix ?? ''}/popup/${popup.id}`,
+    ...(opts.inLanguage ? { inLanguage: opts.inLanguage } : {}),
   };
 }
 

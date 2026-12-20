@@ -33,6 +33,7 @@ model Popup {
   autoPublication AutoPublication?
   recheck     PopupRecheck?
   reportLinks ReportLink[]
+  translations PopupTranslation[]
 
   @@index([lat, lng])
   @@index([status])
@@ -188,4 +189,25 @@ enum SubStatus {
   pending
   approved
   rejected
+}
+
+// 팝업 번역 (STEP M-10) — 해외향 영문판용. Popup 테이블 컬럼을 늘리지 않으려고 별도 테이블로 분리
+// (마이그레이션 전에 배포해도 한국어 공개 사이트는 영향 없음). locale은 현재 'en'만 사용, 'ja' 등으로 확장 가능.
+// reviewedAt IS NULL → AI 초안(비공개), 값 있음 → 사람이 검수해 영문판에 공개
+model PopupTranslation {
+  id          String    @id @default(uuid())
+  popupId     String
+  popup       Popup     @relation(fields: [popupId], references: [id], onDelete: Cascade)
+  locale      String
+  name        String
+  description String?
+  address     String?
+  reviewedAt  DateTime?
+  // 번역 시점의 한국어 원문(이름·설명·주소) 해시 — 원문이 바뀌면 관리자 화면에서 "원문 변경됨"으로 표시
+  sourceHash  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([popupId, locale])
+  @@index([locale, reviewedAt])
 }

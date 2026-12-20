@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { SeoPageShell, PopupSection, EmptyNotice } from '@/components/seo/SeoPageShell';
 import { PopupLinkCard } from '@/components/seo/PopupLinkCard';
-import { fetchLivePopups, selectThisWeek } from '@/lib/seo-popups';
+import { fetchLivePopups, fetchLivePopupsEnSafe, selectThisWeek } from '@/lib/seo-popups';
 
 // 5분마다 재생성(ISR) — 요청마다 DB를 읽지 않고 CDN이 캐시한다 (STEP M-7). "오늘" 기준(KST)은 최대 5분 늦게 반영된다.
 export const revalidate = 300;
@@ -13,6 +13,9 @@ async function load() {
 export async function generateMetadata(): Promise<Metadata> {
   const { opening, ongoing } = await load();
   const total = opening.length + ongoing.length;
+  // 영문 랜딩에 내용이 있을 때만 hreflang을 알린다 (STEP M-10)
+  const en = selectThisWeek(await fetchLivePopupsEnSafe());
+  const hasEn = en.opening.length + en.ongoing.length > 0;
   const title = '이번 주 팝업스토어 | 오픈·진행 중 일정 모아보기 - 팝업맵';
   const description =
     total > 0
@@ -21,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical: '/this-week' },
+    alternates: { canonical: '/this-week', ...(hasEn ? { languages: { ko: '/this-week', en: '/en/this-week' } } : {}) },
     openGraph: { title, description, url: 'https://www.popupmap.app/this-week', type: 'website' },
     robots: total > 0 ? undefined : { index: false, follow: true },
   };

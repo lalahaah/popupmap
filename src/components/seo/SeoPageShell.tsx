@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import React from 'react';
 import { AREAS } from '@/lib/areas';
+import { localePrefix, SHELL_COPY, type Locale } from '@/lib/i18n';
 
 // 랜딩 페이지 공통 틀 (STEP M-6): 제목·소개·내부 링크(크롤러가 다른 랜딩을 발견하도록)·지도 CTA
 export function SeoPageShell({
@@ -8,16 +9,24 @@ export function SeoPageShell({
   title,
   intro,
   children,
+  locale = 'ko',
+  koHref,
 }: {
   eyebrow: string;
   title: string;
   intro: React.ReactNode;
   children: React.ReactNode;
+  /** 기본 'ko' — 한국어 페이지의 출력은 그대로다 (영문판은 STEP M-10) */
+  locale?: Locale;
+  /** 영문 페이지에서 "한국어" 전환 링크가 가리킬 주소 */
+  koHref?: string;
 }) {
+  const copy = SHELL_COPY[locale];
+  const prefix = localePrefix(locale);
   const navLinks = [
-    { href: '/this-week', label: '이번 주 팝업' },
-    { href: '/closing-soon', label: '마감 임박' },
-    ...AREAS.map(a => ({ href: `/area/${a.slug}`, label: a.name })),
+    { href: `${prefix}/this-week`, label: copy.thisWeek },
+    { href: `${prefix}/closing-soon`, label: copy.closingSoon },
+    ...AREAS.map(a => ({ href: `${prefix}/area/${a.slug}`, label: locale === 'en' ? a.nameEn : a.name })),
   ];
 
   return (
@@ -25,13 +34,13 @@ export function SeoPageShell({
       <div className="w-full max-w-3xl">
         <div className="mb-8 flex items-center justify-between gap-4">
           <Link href="/" className="text-brandBlue font-bold hover:underline">
-            &larr; 지도로 돌아가기
+            {copy.back}
           </Link>
           <Link
             href="/"
             className="px-4 py-2 bg-brandRed text-white text-sm font-bold border-2 border-ink shadow-[2px_2px_0_theme(colors.ink)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
           >
-            지도에서 보기
+            {copy.openMap}
           </Link>
         </div>
 
@@ -41,7 +50,7 @@ export function SeoPageShell({
           <p className="text-sm font-sans leading-relaxed text-neutral-700">{intro}</p>
         </header>
 
-        <nav aria-label="팝업 모아보기" className="mb-8 flex flex-wrap gap-2">
+        <nav aria-label={copy.navLabel} className="mb-8 flex flex-wrap gap-2">
           {navLinks.map(l => (
             <Link
               key={l.href}
@@ -51,18 +60,31 @@ export function SeoPageShell({
               {l.label}
             </Link>
           ))}
+          {locale === 'en' && koHref && (
+            <a
+              href={koHref}
+              hrefLang="ko"
+              className="ml-auto px-3 py-1.5 text-xs font-bold border-2 border-ink bg-paper hover:bg-brandYellow transition-colors"
+            >
+              한국어
+            </a>
+          )}
         </nav>
 
         <main>{children}</main>
 
         <footer className="mt-12 pt-6 border-t-2 border-ink text-center text-[11px] text-neutral-500 font-sans">
-          <p>© 2026 주식회사 루시퍼 · hello@popupmap.app</p>
+          <p>{copy.footerCopy}</p>
           <p className="mt-1">
-            <Link href="/for-brands" className="hover:underline font-bold">광고·제휴 문의</Link>
+            <Link href="/for-brands" className="hover:underline font-bold">{copy.forBrands}</Link>
             {' · '}
-            <Link href="/privacy" className="hover:underline">개인정보처리방침</Link>
-            {' · '}
-            <Link href="/terms" className="hover:underline">이용약관</Link>
+            <Link href={`${prefix}/privacy`} className="hover:underline">{copy.privacy}</Link>
+            {locale === 'ko' && (
+              <>
+                {' · '}
+                <Link href="/terms" className="hover:underline">{copy.terms}</Link>
+              </>
+            )}
           </p>
         </footer>
       </div>

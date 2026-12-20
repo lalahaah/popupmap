@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { SeoPageShell, PopupSection, EmptyNotice } from '@/components/seo/SeoPageShell';
 import { PopupLinkCard } from '@/components/seo/PopupLinkCard';
-import { fetchLivePopups, selectClosingSoon } from '@/lib/seo-popups';
+import { fetchLivePopups, fetchLivePopupsEnSafe, selectClosingSoon } from '@/lib/seo-popups';
 
 // 5분마다 재생성(ISR) — 요청마다 DB를 읽지 않고 CDN이 캐시한다 (STEP M-7). "오늘" 기준(KST)은 최대 5분 늦게 반영된다.
 export const revalidate = 300;
@@ -12,6 +12,8 @@ async function load() {
 
 export async function generateMetadata(): Promise<Metadata> {
   const popups = await load();
+  // 영문 랜딩에 내용이 있을 때만 hreflang을 알린다 (STEP M-10)
+  const hasEn = selectClosingSoon(await fetchLivePopupsEnSafe()).length > 0;
   const title = '마감 임박 팝업스토어 | 7일 안에 끝나는 팝업 - 팝업맵';
   const description =
     popups.length > 0
@@ -20,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical: '/closing-soon' },
+    alternates: { canonical: '/closing-soon', ...(hasEn ? { languages: { ko: '/closing-soon', en: '/en/closing-soon' } } : {}) },
     openGraph: { title, description, url: 'https://www.popupmap.app/closing-soon', type: 'website' },
     robots: popups.length > 0 ? undefined : { index: false, follow: true },
   };

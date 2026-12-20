@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { TrackView } from "@/components/analytics/TrackView";
 import { TrackedLink } from "@/components/analytics/TrackedLink";
 import { buildEventJsonLd, serializeJsonLd } from "@/lib/json-ld";
+import { hasEnglishTranslation } from "@/lib/seo-popups";
 
 // 5분마다 재생성(ISR) — 같은 팝업 페이지를 CDN이 캐시해 DB 조회를 줄인다 (STEP M-7).
 // 조회수 집계는 브라우저에서 보내는 이벤트(TrackView)라 캐시와 무관하게 정상 기록된다.
@@ -40,6 +41,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
 
+  // 공개된 영문 번역이 있을 때만 hreflang을 알린다 (STEP M-10)
+  const hasEn = await hasEnglishTranslation(popup.id);
   const title = `${popup.name} | 팝업맵`;
   const description =
     popup.description ||
@@ -52,7 +55,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
-    alternates: { canonical: `/popup/${popup.id}` },
+    alternates: {
+      canonical: `/popup/${popup.id}`,
+      ...(hasEn ? { languages: { ko: `/popup/${popup.id}`, en: `/en/popup/${popup.id}` } } : {}),
+    },
     openGraph: {
       title,
       description,

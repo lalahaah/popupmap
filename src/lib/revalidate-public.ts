@@ -8,9 +8,17 @@ export function revalidatePublicPopupPages(popupIds?: string | string[]) {
     revalidatePath('/this-week');
     revalidatePath('/closing-soon');
     revalidatePath('/area/[slug]', 'page');
+    // 영문판(STEP M-10)
+    revalidatePath('/en');
+    revalidatePath('/en/this-week');
+    revalidatePath('/en/closing-soon');
+    revalidatePath('/en/area/[slug]', 'page');
     revalidatePath('/sitemap.xml');
     const ids = popupIds === undefined ? [] : Array.isArray(popupIds) ? popupIds : [popupIds];
-    for (const id of ids) revalidatePath(`/popup/${id}`);
+    for (const id of ids) {
+      revalidatePath(`/popup/${id}`);
+      revalidatePath(`/en/popup/${id}`);
+    }
   } catch (error) {
     console.error('revalidatePublicPopupPages failed:', error);
   }

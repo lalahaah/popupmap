@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { distanceKm } from '@/lib/geo';
 import { Area } from '@/lib/areas';
 import { addDays, todayKst } from '@/lib/kst';
+import { EN, isMissingTableError } from '@/lib/i18n';
 
 // SEO 랜딩 페이지(/area, /this-week, /closing-soon)용 조회 (STEP M-6)
 
@@ -84,6 +85,91 @@ function queryRows(today: Date) {
 
 /** 같은 요청 안에서 generateMetadata와 페이지가 조회 결과를 공유한다 */
 export const fetchLivePopups = cache(queryLivePopups);
+
+/**
+ * 영문판(STEP M-10): 관리자가 검수해 공개한 영문 번역이 있는 팝업만, 이름·주소를 영어로 바꿔 돌려준다.
+ * 번역 테이블이 아직 없으면(마이그레이션 전) 빈 목록 — 영문 랜딩은 "내용 없음"(noindex)이 된다.
+ */
+async function queryLivePopupsEn(): Promise<SeoPopup[]> {
+  const today = todayKst();
+  try {
+    const rows = await prisma.popup.findMany({
+      where: {
+        status: { not: 'ended' },
+        OR: [{ endDate: null }, { endDate: { gte: today } }],
+        translations: { some: { locale: EN, reviewedAt: { not: null } } },
+      },
+      select: {
+        id: true,
+        category: true,
+        address: true,
+        lat: true,
+        lng: true,
+        startDate: true,
+        endDate: true,
+        images: true,
+        isSponsored: true,
+        brand: { select: { name: true } },
+        translations: {
+          where: { locale: EN, reviewedAt: { not: null } },
+          select: { name: true, address: true },
+          take: 1,
+        },
+      },
+    });
+    return rows.flatMap(r => {
+      const t = r.translations[0];
+      if (!t) return [];
+      return [{
+        id: r.id,
+        name: t.name,
+        category: r.category,
+        address: t.address || r.address,
+        lat: r.lat,
+        lng: r.lng,
+        startDate: r.startDate,
+        endDate: r.endDate,
+        images: r.images,
+        isSponsored: r.isSponsored,
+        brandName: r.brand?.name ?? null,
+      }];
+    });
+  } catch (error) {
+    if (isMissingTableError(error)) return [];
+    // 빌드 중 DB 불가(미리보기 빌드 등)는 한국어 랜딩과 같은 방식으로 빈 목록 대체
+    if (process.env.NEXT_PHASE === 'phase-production-build') {
+      console.warn('[seo-popups] 빌드 중 영문 조회 실패 — 빈 목록으로 대체합니다:', (error as Error)?.message);
+      return [];
+    }
+    throw error;
+  }
+}
+
+export const fetchLivePopupsEn = cache(queryLivePopupsEn);
+
+/** 이 팝업에 공개된 영문 번역이 있는지 (한국어 상세의 hreflang 판정용). 실패해도 한국어 페이지에는 영향을 주지 않는다 */
+export const hasEnglishTranslation = cache(async (popupId: string): Promise<boolean> => {
+  try {
+    const row = await prisma.popupTranslation.findFirst({
+      where: { popupId, locale: EN, reviewedAt: { not: null } },
+      select: { id: true },
+    });
+    return !!row;
+  } catch (error) {
+    if (!isMissingTableError(error)) console.error('[seo-popups] 영문 번역 확인 실패(hreflang 생략):', error);
+    return false;
+  }
+});
+
+/** 한국어 페이지의 hreflang 판정용 — 영문 조회가 실패해도 한국어 페이지에는 영향을 주지 않는다 */
+export async function fetchLivePopupsEnSafe(): Promise<SeoPopup[]> {
+  try {
+    return await fetchLivePopupsEn();
+  } catch (error) {
+    console.error('[seo-popups] 영문 목록 조회 실패(hreflang 생략):', error);
+    return [];
+  }
+}
 
 export function filterByArea(popups: SeoPopup[], area: Area): SeoPopup[] {
   return popups.filter(p => distanceKm(area.lat, area.lng, p.lat, p.lng) <= area.radiusKm);
