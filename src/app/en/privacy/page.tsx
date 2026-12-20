@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import React from 'react';
+import { CookieSettingsLink } from '@/components/analytics/CookieSettingsLink';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | POPUPMAP',
@@ -61,6 +62,7 @@ Users may at any time request access to, correction of, or deletion of their per
 7. Cookies and automatic collection tools
 The Service may use cookies for user convenience. Users can refuse cookies in their browser settings, in which case some features of the Service may be limited.
 To improve the Service, the Company uses Vercel Web Analytics and Google Analytics to collect visit statistics (page views, device and browser type and other non-identifying information). The number of views, outbound link clicks and shares per pop-up, and the referral channel (the UTM value in a link, or a category label of the referring site such as "x" or "tiktok", used to tell advertising and posts apart), are stored only as aggregate values that cannot identify an individual.
+For visitors in the United Kingdom, the EU/EEA and Switzerland, the Company uses Google Analytics only with your consent (before you consent, Google Analytics is not loaded and its cookies are not set). In other regions, Google Analytics is also not used if you decline. Your choice is stored in your browser (local storage) and you can change or withdraw it at any time through "Cookie settings" below; withdrawing deletes Google Analytics cookies already stored. To decide whether consent is needed, the Company does not store your country; only a yes/no result is kept in your browser for 24 hours.
 
 8. Security measures
 The Company takes technical and administrative measures, such as access control and encryption, to protect personal information.
@@ -73,11 +75,15 @@ The Company takes technical and administrative measures, such as access control 
 This policy takes effect on August 8, 2026.
 (Revised December 15, 2026: added items collected and retention period for advertising / partnership inquiries)
 (Revised December 20, 2026: clarified aggregation of referral channels)
+(Revised December 20, 2026: added cookie consent for visitors in the United Kingdom, the EU/EEA and Switzerland)
 
 Company: Lucifer Co., Ltd. (주식회사 루시퍼)
 Business registration number: 109-87-01189
 Address: 4F Unit A-73, 34 Sujiro 342beon-gil, Suji-gu, Yongin-si, Gyeonggi-do, Republic of Korea (Pungdeokcheon-dong)`}
         </div>
+        <p className="mt-6 text-sm">
+          <CookieSettingsLink label="Cookie settings" className="font-bold text-brandBlue" />
+        </p>
       </div>
     </div>
   );

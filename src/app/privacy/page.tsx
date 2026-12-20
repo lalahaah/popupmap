@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import React from 'react';
+import { CookieSettingsLink } from '@/components/analytics/CookieSettingsLink';
 
 export default function PrivacyPage() {
   return (
@@ -62,6 +63,11 @@ export default function PrivacyPage() {
 방문 통계(페이지 조회, 기기·브라우저 유형 등 비식별 정보)를 수집하며,
 팝업별 조회·원문 링크 클릭·공유 횟수와, 광고·게시글 효과를 구분하기 위한 유입 경로
 (링크에 포함된 UTM 값 또는 유입 사이트 종류: x, tiktok 등 분류 라벨)는 개인을 식별할 수 없는 집계 값으로만 저장합니다.
+영국·EU/EEA·스위스 방문자에게는 동의를 받은 경우에만 Google Analytics를 사용합니다(동의 전에는 Google Analytics를
+불러오지 않으며 해당 쿠키도 저장하지 않습니다). 그 밖의 지역에서도 이용자가 거부하면 사용하지 않습니다.
+동의 여부는 이용자의 브라우저(로컬 저장소)에 저장되며, 아래 '쿠키 설정'에서 언제든 변경·철회할 수 있습니다.
+철회하면 이미 저장된 Google Analytics 쿠키를 삭제합니다. 동의가 필요한 지역인지 판별할 때 접속 국가는 저장하지 않으며
+'동의 필요 여부'만 브라우저에 24시간 보관합니다.
 
 8. 개인정보의 안전성 확보조치
 회사는 개인정보 보호를 위해 접근 권한 관리, 암호화 등 기술적·관리적 
@@ -75,11 +81,15 @@ export default function PrivacyPage() {
 이 개인정보처리방침은 2026년 8월 8일부터 시행됩니다.
 (2026년 12월 15일 개정: 광고·제휴 문의 수집 항목 및 보유기간 추가)
 (2026년 12월 20일 개정: 유입 경로 집계 항목 명시)
+(2026년 12월 20일 개정: 영국·EU/EEA·스위스 방문자 쿠키 동의 절차 추가)
 
 회사명: 주식회사 루시퍼
 사업자등록번호: 109-87-01189
 주소: 경기도 용인시 수지구 수지로342번길 34, 4층 에이73호(풍덕천동)`}
         </div>
+        <p className="mt-6 text-sm">
+          <CookieSettingsLink label="쿠키 설정 (Cookie settings)" className="font-bold text-brandBlue" />
+        </p>
       </div>
     </div>
   );

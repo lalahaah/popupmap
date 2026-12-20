@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo_Black, IBM_Plex_Mono, Noto_Sans_KR } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
-import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
+import { AnalyticsConsent } from "@/components/analytics/AnalyticsConsent";
 import { AttributionCapture } from "@/components/analytics/AttributionCapture";
 import "./globals.css";
 
@@ -59,7 +59,7 @@ export default function RootLayout({
         <AttributionCapture />
         {children}
         <Analytics />
-        <GoogleAnalytics />
+        <AnalyticsConsent />
       </body>
     </html>
   );

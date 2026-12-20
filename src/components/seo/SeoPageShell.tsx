@@ -2,6 +2,7 @@ import Link from 'next/link';
 import React from 'react';
 import { AREAS } from '@/lib/areas';
 import { localePrefix, SHELL_COPY, type Locale } from '@/lib/i18n';
+import { CookieSettingsLink } from '@/components/analytics/CookieSettingsLink';
 
 // 랜딩 페이지 공통 틀 (STEP M-6): 제목·소개·내부 링크(크롤러가 다른 랜딩을 발견하도록)·지도 CTA
 export function SeoPageShell({
@@ -83,6 +84,12 @@ export function SeoPageShell({
               <>
                 {' · '}
                 <Link href="/terms" className="hover:underline">{copy.terms}</Link>
+              </>
+            )}
+            {locale === 'en' && (
+              <>
+                {' · '}
+                <CookieSettingsLink />
               </>
             )}
           </p>

@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 import { TrackView } from '@/components/analytics/TrackView';
 import { TrackedLink } from '@/components/analytics/TrackedLink';
+import { CookieSettingsLink } from '@/components/analytics/CookieSettingsLink';
 import { dDay } from '@/components/seo/PopupLinkCard';
 import { buildEventJsonLd, serializeJsonLd } from '@/lib/json-ld';
 import { categoryLabelOf, EN, formatDateRangeEn, isMissingTableError } from '@/lib/i18n';
@@ -263,7 +264,8 @@ export default async function PopupEnPage({ params }: PageProps) {
         © 2026 POPUPMAP ·{' '}
         <Link href="/en/privacy" className="hover:underline">
           Privacy Policy
-        </Link>
+        </Link>{' '}
+        · <CookieSettingsLink />
       </footer>
     </div>
   );
