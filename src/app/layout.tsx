@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo_Black, IBM_Plex_Mono, Noto_Sans_KR } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
+import { AttributionCapture } from "@/components/analytics/AttributionCapture";
 import "./globals.css";
 
 const display = Archivo_Black({
@@ -55,6 +56,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body className={`${display.variable} ${mono.variable} ${body.variable} font-sans`}>
+        <AttributionCapture />
         {children}
         <Analytics />
         <GoogleAnalytics />

@@ -75,6 +75,9 @@ model PopupEvent {
   popupId   String
   popup     Popup    @relation(fields: [popupId], references: [id], onDelete: Cascade)
   type      String
+  // 유입 출처(STEP M-9): utm_source 또는 레퍼러 분류 라벨 / utm_campaign. 개인 식별 정보 아님. 없으면 직접/미상.
+  source    String?
+  campaign  String?
   createdAt DateTime @default(now())
 
   @@index([popupId, type])
